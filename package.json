@@ -1,6 +1,6 @@
 {
   "name": "@daogee/mdgraph",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Local-first Markdown document graph for AI coding workflows.",
   "type": "module",
   "license": "MIT",
@@ -79,9 +79,9 @@
   "dependencies": {
     "chokidar": "^4.0.3",
     "commander": "^12.1.0",
-    "fast-glob": "^3.3.3",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
+    "tinyglobby": "^0.2.15",
     "unified": "^11.0.5",
     "yaml": "^2.9.0"
   },

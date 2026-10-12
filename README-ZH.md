@@ -148,7 +148,7 @@ mdgraph usage --path /your/project
 
 完整 CLI 参考请使用 `mdgraph help` 或 `mdgraph help <command>`。
 
-真 MMR 打包为 opt-in，文档轮询继续作为兼容默认值，详见[检索与上下文](./docs/ZH/Retrieval_and_Context.md)。Watcher polling 也必须显式启用（`watch --poll` 或 `serve --mcp --watch-poll`），因为它可能增加 I/O 和 CPU；详见[运行与故障处理](./docs/ZH/Operations.md)。
+真 MMR 打包为 opt-in；默认优先引入已知文件和直接搜索证据，再按文档轮询补入图扩展，详见[检索与上下文](./docs/ZH/Retrieval_and_Context.md)。Watcher polling 也必须显式启用（`watch --poll` 或 `serve --mcp --watch-poll`），因为它可能增加 I/O 和 CPU；详见[运行与故障处理](./docs/ZH/Operations.md)。
 
 实验性的 `query` 命令提供有界、参数化的文档治理 DSL，不改变 `search` 或五工具 MCP surface。
 

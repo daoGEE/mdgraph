@@ -148,7 +148,7 @@ mdgraph usage --path /your/project
 
 Use `mdgraph help` or `mdgraph help <command>` for the full CLI reference.
 
-True MMR packing is opt-in; document round-robin remains the compatibility default. See [Retrieval and Context](./docs/EN/Retrieval_and_Context.md). Watcher polling is also explicit (`watch --poll` or `serve --mcp --watch-poll`) because it can increase I/O and CPU use; see [Operations](./docs/EN/Operations.md).
+True MMR packing is opt-in. The default prioritizes known-file evidence and direct search hits, then adds graph expansion in document round-robin order. See [Retrieval and Context](./docs/EN/Retrieval_and_Context.md). Watcher polling is also explicit (`watch --poll` or `serve --mcp --watch-poll`) because it can increase I/O and CPU use; see [Operations](./docs/EN/Operations.md).
 
 The experimental `query` command provides a bounded, parameterized DSL for document governance without changing `search` or the five-tool MCP surface.
 

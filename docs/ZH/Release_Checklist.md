@@ -4,7 +4,7 @@
 
 ## 公开检查
 
-- 确认公开 package 为 `@daogee/mdgraph`、安装后的 binary 仍为 `mdgraph`，并且 `package.json` / CLI 版本与 release tag 一致。
+- 确认公开 package 为 `@daogee/mdgraph`、安装后的 binary 仍为 `mdgraph`，并且 `package.json`、`package-lock.json` 根包版本和 CLI 版本与 release tag 一致。
 - Tag 前把 [CHANGELOG.md](../../CHANGELOG.md) 中与本次发布相关的 `Unreleased` 条目提升为带日期、且版本号与 `package.json` 一致的正式版本。
 - 当公开 CLI/MCP 行为变化时，复查 README quick start、运行要求、MCP setup、输出契约、公开契约标签和已知 tradeoff。
 - 确认 GitHub 仓库仍公开 `README.md`、`LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`、Issue templates 与 PR template；公开发布前复查 GitHub community profile。
@@ -87,7 +87,7 @@ git diff --check
 - 确认 package 包含 `dist`、agent pack、两份 README、`CHANGELOG.md`、`LICENSE` 和显式 allowlist 中的中英文指南。
 - 确认 package 不包含编号实施阶段文档、内部实施 ADR、`docs/tasks/`、`.mdgraph/`、本地数据库、`.DS_Store`、临时输出或外部工作区内容。
 - 发布前在干净的临时 prefix 中全局安装打包 tarball，并验证 `mdgraph --version`、`init` 和一个代表性查询。
-- 运行 `npm run smoke:pack`；它会验证 runtime/type consumer，并拒绝 tarball 中的实施阶段文档。
+- 运行 `npm run smoke:pack`；它会验证 runtime/type consumer，并拒绝 tarball 中的实施阶段文档。 该 smoke 将打包文件复制到临时 consumer，并链接已有 runtime dependencies；上面的干净 prefix tarball 安装应另行记录。
 
 ## Release notes 文案
 

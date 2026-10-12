@@ -27,6 +27,8 @@ When MDGraph detects a stale or unknown-freshness index, query tools may prepend
 
 For coding tasks, include the task text in the `mdgraph_context` query and pass any known file paths through `knownFiles`. This gives MDGraph enough signal to return a task-start documentation brief with relevant docs, source refs, risk notes, provenance, deterministic auto-mode metadata, and `suggestedNextQueries`.
 
+Document hints retrieve body sections within each named document, including an overview for long documents. Use `path#anchor` when a particular section is already known. Context auto mode sets `searchLimit` to twice the corresponding MCP search auto-mode result `limit` for the same query while keeping the requested character budget. Partial sections expose `truncated: true` and excerpt line ranges for a targeted follow-up read.
+
 ## Shared Instruction Template
 
 ```text

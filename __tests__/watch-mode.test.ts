@@ -67,6 +67,35 @@ describe("watch mode", () => {
     }
   });
 
+  it("ignores unchanged Markdown events while preserving real edits and MCP freshness", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-watch-unchanged-"));
+    tempDirs.push(root);
+    createFixtureDocs(root);
+    const results: Awaited<ReturnType<typeof indexProject>>[] = [];
+    const waiters: Array<() => void> = [];
+    const handle = await watchProject(root, {
+      debounceMs: 10,
+      onIndexed: (result) => {
+        results.push(result);
+        for (const waiter of waiters.splice(0)) waiter();
+      }
+    });
+    try {
+      const target = path.join(root, "docs", "auth-v2-design.md");
+      fs.utimesSync(target, new Date(), new Date(Date.now() + 1000));
+      await delay(300);
+      expect(results).toHaveLength(1);
+      fs.appendFileSync(target, "\n`ObservedContentChange` stays discoverable.\n", "utf8");
+      await waitForIndexCount(results, waiters, 2);
+      expect(results[1].changed).toBe(1);
+      expect(new ToolHandler(root).execute("mdgraph_search", { query: "ObservedContentChange" }).content[0].text).toContain("auth-v2-design.md");
+      fs.renameSync(target, `${target}.txt`);
+      await waitForIndexCount(results, waiters, 3);
+      expect(results[2].deleted).toBe(1);
+      expect(new ToolHandler(root).execute("mdgraph_search", { query: "ObservedContentChange" }).content[0].text).toContain("No MDGraph search results");
+    } finally { await handle.close(); }
+  }, 10000);
+
   it("keeps MCP tool calls fresh after watched Markdown changes", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-watch-mcp-fresh-"));
     tempDirs.push(root);

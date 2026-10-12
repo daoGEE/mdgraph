@@ -16,14 +16,17 @@ MDGraph combines deterministic full-text, entity, and graph retrieval by default
 
 ## Search Channels
 
-`search` combines and deduplicates four explainable channels:
+`search` combines and deduplicates three explainable channels:
 
 - FTS5 chunk matches, with lightweight CJK n-gram augmentation for continuous Chinese, Japanese, and Korean text.
 - Exact technical-entity matches.
-- Graph neighbors around matching entities and documents.
 - Optional embedding-vector matches when a supported provider is enabled, indexed, and requested.
 
-Reciprocal rank fusion (RRF) combines the active channels. Results retain reasons, matched entities, edge provenance, and optional semantic provider/model metadata. Semantic results are an additional signal; they do not replace the deterministic channels.
+Reciprocal rank fusion (RRF) combines the active channels. Search results retain reasons, matched entities, and optional semantic provider/model metadata. Context graph expansion also reports edge provenance. Semantic results are an additional signal; they do not replace the deterministic channels. Graph neighbors are added during context building after search.
+
+FTS queries deduplicate terms and distribute at most 48 tokens across the beginning and end of query groups. Latin identifiers, complete numeric versions, and dates retain their own groups; CJK two- and three-character grams share the allocation. Retrieval takes a bounded candidate pool independently of the requested result limit, then ranks FTS candidates by query-group coverage with BM25 as a tie-breaker before RRF. Coverage measures the fraction of each group's tokens present in the source text.
+
+For queries with a group containing more than 12 grams, the candidate pool also grows with the indexed document count up to 128; smaller indexes retain the existing limit-based pool. Coverage is divided by `sqrt(max(300, section characters) / 300)` and the FTS base score omits raw BM25. Short keyword queries retain the BM25 contribution to the base score. Entity/semantic fusion and document trust/lifecycle adjustments also contribute to final result order. This remains lexical matching, not synonym understanding.
 
 ## Semantic Providers
 
@@ -83,7 +86,13 @@ Unicode-aware rules recognize CJK API paths such as `POST /接口/登录`, segme
 
 `context` starts from ranked search sections, performs bounded graph expansion through non-containment edges, and packs selected sections under a character budget.
 
-The compatibility default, `mmr-style-document-round-robin`, introduces documents in round-robin order. It is deterministic and preserves existing behavior, but it does not calculate pairwise relevance and redundancy.
+The default retains the selector `mmr-style-document-round-robin`. Known-file evidence is introduced across documents first; other direct search hits keep their relevance order, followed by document-round-robin graph expansion. This prevents a highly ranked section from being delayed behind many lower-ranked documents. It remains deterministic and does not calculate pairwise relevance and redundancy.
+
+MCP `knownFiles` and library options accept document paths, explicit `path#anchor` sections, and indexed source references. A short document contributes its complete sections when they fit its initial budget share. A longer document contributes up to four file-scoped FTS sections in BM25 order plus its overview. SQL applies the document restriction before the candidate limit. Source references use the same document selection through their existing graph edges; an explicit section keeps its identity.
+
+Known documents share the character budget according to their actual candidate sizes: short documents release unused capacity to longer documents. For queries with a group containing more than 12 grams, direct candidates share the remaining budget by actual text length before graph expansion. Short keyword queries use an initial per-section share based on at most six direct candidates.
+
+A partial section starts at a query-relevant paragraph, includes `truncated: true`, and reports the excerpt's actual line range. Use the retained path, section identity, or anchor to locate the complete source for a targeted Markdown read. Original content and optional card summaries together remain bounded by `maxChars`.
 
 True MMR is opt-in:
 
@@ -92,7 +101,7 @@ mdgraph context --packing mmr --mmr-lambda 0.65 --debug --json \
   --path /path/to/project "session recovery"
 ```
 
-MCP callers select the same behavior with `packingStrategy: "mmr"` and may provide `mmrLambda`. At each selection step, MMR maximizes:
+MCP callers select the same behavior with `packingStrategy: "mmr"`; CLI and library callers may also provide `mmrLambda`. Within the known-file, direct-search, and graph-expansion priority tiers, MMR maximizes:
 
 ```text
 lambda * queryRelevance - (1 - lambda) * maximumSimilarityToSelected

@@ -74,10 +74,12 @@
 
 - `query`：原始查询文本。
 - `maxChars`：配置的上下文预算。
-- `usedChars`：已打包 `content` 与可选 `cardSummary` 的字符总数。
+- `usedChars`：已打包 `content` 与可选 `cardSummary` 的长度总和，按 JavaScript UTF-16 code unit 计数。
 - `packing`：additive 打包 metadata，包含 `strategy`；可选 MMR 还会报告 `similarity`、`mmrLambda` 和可选 `redundancySkippedItems`。
 - `semanticDiagnostic`：可选 provider 降级详情；未请求 semantic retrieval 或正常完成时不出现。
-- `items`：上下文条目，包含 `nodeId`、`documentId`、可选 `sectionId`、可选 `anchor`、`path`、`title`、可选 `heading`、可选 `lines`、`reason`、`matchedEntities`、可选 `edgePath`、可选 `sourceRefs`、可选 `riskNotes`、可选 `cardSummary` 和 `content`。
+- `items`：上下文条目，包含 `nodeId`、`documentId`、可选 `sectionId`、可选 `anchor`、`path`、`title`、可选 `heading`、可选 `lines`、`reason`、`matchedEntities`、可选 `edgePath`、可选 `sourceRefs`、可选 `riskNotes`、可选 `cardSummary`、可选 `truncated` 和 `content`。
+
+`truncated: true` 表示只返回了部分章节。`lines` 对应实际返回片段，保留的章节身份和锚点可定位完整原文。已知文件证据与普通搜索、图扩展证据共享同一个 `maxChars` 预算。 预算不计 JSON 字段名、原因、路径等 metadata 或文本格式标题；它不是 token 预算，也不是整个序列化 MCP 响应的长度上限。
 
 `cardSummary` 是实验性的确定性 Knowledge Card 摘要。只有原始文档内容装入后仍有剩余预算时，才会为排名最高的已选条目增加该字段；预算不足以容纳完整摘要时省略它，不会挤掉原始内容或恢复字段。
 

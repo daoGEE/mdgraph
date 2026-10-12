@@ -15,6 +15,8 @@
 
 对于 coding task，把任务描述写进 `mdgraph_context` 查询，并通过 `knownFiles` 传入已知文件路径。这样 MDGraph 可以返回更像 task-start documentation brief 的结果：相关文档、source refs、risk notes、provenance、确定性的 auto-mode metadata 和 `suggestedNextQueries`。
 
+文档路径会触发文件内部的正文章节检索；长文档同时保留概述。已经知道具体章节时，可传入 `path#anchor`。Context 自动模式的 `searchLimit` 是同一查询对应 MCP search 自动模式结果上限 `limit` 的两倍，仍遵守请求中的字符预算。部分章节通过 `truncated: true` 和实际片段行号，支持继续读取指定原文。
+
 ## 共享 Instruction Template
 
 ```text

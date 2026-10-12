@@ -68,7 +68,7 @@ export const tools: McpToolDefinition[] = [
         knownFiles: {
           type: "array",
           items: { type: "string" },
-          description: "Optional known project-relative document or source paths to seed the task-start brief."
+          description: "Optional project-relative documents, path#anchor sections, or source paths. Document hints retrieve body sections under the shared character budget."
         },
         maxChars: { type: "number", description: "Optional character budget for the returned context package." },
         packingStrategy: {
@@ -516,7 +516,7 @@ function agentContextMode(
   const maxChars = requestedMaxChars ?? Math.min(config.search.maxContextChars, needsMoreDepth ? config.search.maxContextChars : 16_000);
   return {
     name: "auto",
-    searchLimit: searchMode.limit,
+    searchLimit: searchMode.limit * 2,
     maxDepth,
     maxChars,
     reason: [searchMode.reason, requestedMaxChars ? "explicit character budget" : "auto character budget"].join("; ")
@@ -550,7 +550,8 @@ function formatContext(context: ContextResult): string {
     const sourceRefs = item.sourceRefs?.length ? `\nSource refs: ${item.sourceRefs.map((sourceRef) => `${sourceRef.path} (${sourceRef.edgeKind}/${sourceRef.provenance}, confidence ${sourceRef.confidence})`).join(", ")}` : "";
     const riskNotes = item.riskNotes?.length ? `\nRisk notes: ${item.riskNotes.join("; ")}` : "";
     const cardSummary = item.cardSummary ? `\nKnowledge Card: ${item.cardSummary}` : "";
-    return `## ${index + 1}. ${item.path}${line}\nReason: ${item.reason}${entities}${sourceRefs}${riskNotes}${cardSummary}\n${heading}\n${item.content}`;
+    const excerptNotice = item.truncated ? "\nPartial section: use the node or anchor to read the complete source." : "";
+    return `## ${index + 1}. ${item.path}${line}\nReason: ${item.reason}${entities}${sourceRefs}${riskNotes}${cardSummary}${excerptNotice}\n${heading}\n${item.content}`;
   });
   const hints = [
     context.mode ? `Mode: ${context.mode.name} (searchLimit ${context.mode.searchLimit}, maxDepth ${context.mode.maxDepth}; ${context.mode.reason})` : "",

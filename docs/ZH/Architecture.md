@@ -109,13 +109,12 @@ Diff report 包含 Markdown 文档新增、修改、删除、Git 识别的 renam
 - FTS5 块命中，包含连续中文/日文/韩文文本的轻量 CJK n-gram 命中。
 - 精确实体匹配。
 - 可选 embedding 向量匹配。
-- 匹配实体周围的图邻居。
 
 当同一文档或章节通过多条路径命中时，搜索会在 definition、FTS 和可选 semantic 通道之间应用 reciprocal rank fusion（RRF），再保留最高基础分，同时合并主要命中原因和匹配实体，避免丢失来源解释。每个融合结果都会保留可解释的 `RRF fusion (...)` reason。
 
 同步 `searchGraph`、`buildContext` 和 `evaluateRetrieval` API 保留 1.0 行为，可在进程内执行 `local-hash`。对应的异步 API 会解析 Ollama 等外部 provider，CLI 与 MCP 查询路径使用异步版本。provider 不可用、超时、响应非法、模型缺失或 vector coverage 不完整时，会降级到 keyword/entity/graph retrieval，并返回 additive `semanticDiagnostic`；CLI 文本和非 explain JSON 命令还会把诊断写到 stderr。
 
-然后 `buildContext` 从排序后的搜索章节开始，通过非包含边执行有界图扩展，在字符预算下打包选定的章节，并包含原因，如 FTS 命中、语义命中、精确实体匹配或图边遍历路径。兼容默认策略按文档轮询排序候选。可选 `mmr` 最大化 query relevance 并惩罚冗余；两个候选都有当前 provider 已存向量时使用向量相似度，否则回退到确定性的 Unicode token Jaccard，并剪除同文档近重复项，同时保留每个文档的首个候选。
+然后 `buildContext` 从排序后的搜索章节开始，通过非包含边执行有界图扩展，在字符预算下打包选定的章节，并包含原因，如 FTS 命中、语义命中、精确实体匹配或图边遍历路径。默认策略保留原选择器名称，先引入已知文档正文和按相关度排序的直接命中，再按文档轮询引入图扩展候选；已知文档先在文件内检索章节，并共享现有字符预算。部分章节返回实际片段行号和截断标记。可选 `mmr` 在已知文件、直接命中和图扩展各自的优先级内最大化 query relevance 并惩罚冗余；两个候选都有当前 provider 已存向量时使用向量相似度，否则回退到确定性的 Unicode token Jaccard，并剪除同文档近重复项，同时保留每个文档的首个候选。
 
 每个 context 结果都会包含 additive packing metadata。当请求 `context --debug` 时，上下文构建还会报告 seed nodes、visited nodes、expanded edges、跳过原因、候选数量、策略/相似度选择、逐项 query relevance、redundancy penalty 和 MMR score、冗余剪枝及预算截断计数。这些诊断不是图事实，只用于解释上下文打包和评估检索质量。
 

@@ -3,7 +3,7 @@ import { GraphRepository } from "../db/repositories.js";
 import { embedTextLocal, supportsLocalEmbedding } from "../semantic/local-embedding.js";
 import { createEmbeddingProvider, supportsSynchronousEmbeddingProvider } from "../semantic/provider-registry.js";
 import { EmbeddingProviderError, embeddingDiagnostic, validateEmbeddingVector, type EmbeddingDiagnostic } from "../semantic/provider.js";
-import { ftsQueryFor } from "../utils/fts.js";
+import { ftsQueryFor, ftsQueryGroups } from "../utils/fts.js";
 import { normalizeEntityName } from "../utils/text.js";
 
 type SearchChannel = "definition" | "fts" | "semantic";
@@ -92,7 +92,19 @@ function rankSearchResults(
   const entityDocumentFrequencies = repository.entityDocumentFrequencies(matchedEntities.map((entity) => entity.id));
   const definitionRows = repository.findEntityDefinitions(matchedEntities.map((entity) => entity.id));
   const ftsQuery = ftsQueryFor(query);
-  const ftsRows = ftsQuery ? repository.searchChunks(ftsQuery, limit * 2) : [];
+  const queryGroups = ftsQueryGroups(query);
+  const balanceLongQuery = queryGroups.some((tokens) => tokens.length > 12);
+  const ftsRows = ftsQuery
+    ? repository.searchChunks(ftsQuery, Math.min(128, Math.max(48, limit * 4, balanceLongQuery ? repository.counts().documents : 0)))
+      .map((row) => {
+        const coverage = countQueryGroupMatches(queryGroups, row.chunk.content);
+        const relevance = balanceLongQuery
+          ? coverage / Math.sqrt(Math.max(300, row.chunk.content.length) / 300)
+          : coverage;
+        return { row, coverage, relevance };
+      })
+      .sort((left, right) => right.relevance - left.relevance || left.row.rank - right.row.rank)
+    : [];
   const results: ChannelSearchResult[] = [];
 
   for (const [index, row] of definitionRows.entries()) {
@@ -111,7 +123,7 @@ function rankSearchResults(
     });
   }
 
-  for (const [index, row] of ftsRows.entries()) {
+  for (const [index, { row, coverage, relevance }] of ftsRows.entries()) {
     const matched = matchedEntitiesForContent(matchedEntities, row.chunk.content);
     const penalty = highFrequencyPenalty(matched, entityDocumentFrequencies, config.search.highFrequencyEntityThreshold);
     results.push({
@@ -120,8 +132,13 @@ function rankSearchResults(
       result: {
         document: row.document,
         section: row.section,
-        score: adjustScore(100 - row.rank, row.document, penalty),
-        reason: highFrequencyReason("FTS5 content match", matched, entityDocumentFrequencies, config.search.highFrequencyEntityThreshold),
+        score: adjustScore(100 - (balanceLongQuery ? 0 : row.rank) + Math.min(20, relevance * 3), row.document, penalty),
+        reason: highFrequencyReason(
+          `FTS5 content match${coverage > 1 ? `; matched ${Number(coverage.toFixed(2))} query groups` : ""}`,
+          matched,
+          entityDocumentFrequencies,
+          config.search.highFrequencyEntityThreshold
+        ),
         content: row.chunk.content,
         matchedEntities: matched
       }
@@ -286,6 +303,14 @@ export function extractQueryEntityCandidates(query: string): string[] {
 function matchedEntitiesForContent(entities: GraphEntity[], content: string): GraphEntity[] {
   const lowerContent = content.toLowerCase();
   return entities.filter((entity) => lowerContent.includes(entity.name.toLowerCase()) || lowerContent.includes(entity.normalizedName));
+}
+
+function countQueryGroupMatches(groups: string[][], content: string): number {
+  const lowerContent = content.toLowerCase();
+  const uniqueGroups = new Map(groups.map((tokens) => [[...tokens].sort().join("\0"), tokens]));
+  return [...uniqueGroups.values()].reduce((coverage, tokens) => (
+    coverage + tokens.filter((token) => lowerContent.includes(token)).length / tokens.length
+  ), 0);
 }
 
 function adjustScore(score: number, document: SearchResult["document"], entityFrequencyPenalty = 0): number {

@@ -2,6 +2,19 @@
 
 All notable changes to MDGraph are documented here. MDGraph follows semantic versioning for its public releases.
 
+## Unreleased
+
+## 1.2.1 - 2026-10-13
+
+### Fixed
+
+- Ignore duplicate native Markdown change events when the indexed content hash is unchanged, while retaining real edits and configuration reloads.
+
+- Replace the affected glob dependency chain while preserving include/exclude patterns, hidden-file handling, and symlink boundaries; update the source-map dependency to its patched release.
+- Retrieve relevant body sections from known documents and source references, share the existing context budget across their evidence, and retain explicit section anchors.
+- Preserve direct-hit relevance during context packing, redistribute unused shares by actual direct-evidence size for long queries, select relevant paragraphs from long sections, and expose partial-section markers with excerpt line ranges.
+- Distribute FTS terms across query groups, preserve numeric versions and dates, and rank a bounded candidate pool by query coverage before returning the requested result count.
+
 ## 1.2.0 - 2026-09-12
 
 ### Added

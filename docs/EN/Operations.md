@@ -38,6 +38,8 @@ mdgraph watch --path /path/to/project
 mdgraph serve --mcp --path /path/to/project
 ```
 
+Native Markdown change events are compared with the last successfully indexed file-content hash. Unchanged content does not trigger another index callback; real edits, additions, removals, and configuration changes retain their update flow. Events arriving during indexing are checked after that attempt finishes.
+
 The watcher exposes an in-process health snapshot through `WatchHandle.getHealth()`. Integrated MCP serving adds it to `mdgraph_status.structuredContent.watchHealth`.
 
 | State | Meaning | Operator action |

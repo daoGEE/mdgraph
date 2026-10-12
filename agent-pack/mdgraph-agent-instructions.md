@@ -16,6 +16,8 @@ Default order for Markdown/documentation questions:
 - Use `mdgraph_node` for known document paths, section anchors, entities, source paths, or graph ids.
 - Use `mdgraph_trace` for relationship questions between two known documents, entities, or source references.
 - Prefer returned context when it includes enough content, reasons, provenance, source refs, and risk notes.
+- Use `path#anchor` in `knownFiles` when the relevant section is already known. If an item has `truncated: true`, its line range describes only the returned excerpt; use its path and section identity to locate any required original Markdown.
+- Treat `maxChars` as the document-content plus card-summary budget. Host token limits and the full response size must be handled separately.
 - Fall back to normal file reads when MDGraph is inactive, stale for the task, too sparse, or when exact source text is required.
 
 Do not treat MDGraph as hidden memory, a source AST index, or an authority beyond the indexed Markdown corpus. Do not create or update an index unless the user asks for it.

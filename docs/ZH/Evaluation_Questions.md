@@ -67,7 +67,7 @@ Watcher tests 覆盖启动/运行期 `ENOSPC`、运行期 `EMFILE`、启动期 `
 - MDGraph 返回的上下文是否足够，无需进一步检查文件。
 - 整个代理运行的时间和工具调用次数。
 - `mdgraph eval` 指标：top-K 文档召回、预期章节召回、上下文精度、trace 成功率、延迟、返回字符数、预算适配、fanout、上下文多样性、reason 覆盖率和 ranking reason 覆盖率。
-- `mdgraph eval` 排序报告：query mode、RRF 搜索融合通道、兼容上下文打包策略、可选 reranker 状态和 semantic-active case 数量。使用聚焦 context 回归套件对比可选真 MMR 和冻结默认策略。
+- `mdgraph eval` 排序报告：query mode、RRF 搜索融合通道、兼容上下文打包策略、可选 reranker 状态和 semantic-active case 数量。使用聚焦 context 回归套件对比可选真 MMR 和当前确定性默认策略，并记录代码版本与字符预算。
 
 A/B 报告入口是 `mdgraph report --benchmark benchmark-runs.json --json`。它消费结构化 run records 并报告 aggregate deltas；完整 transcript 应保留在公开文档之外。
 
@@ -86,6 +86,12 @@ A/B 报告入口是 `mdgraph report --benchmark benchmark-runs.json --json`。�
 原有 `entityRecall`、`sourceRefRecall`、`edgeKindCoverage` 衡量实体、来源和关系类型是否存在于索引中（关系类型也包含 trace）。保留这些指标和原有 `passed` 的含义，它们不代表本次查询返回了对应证据。
 
 新增 `retrievedEntityRecall`、`retrievedSourceRefRecall`、`retrievedEdgeKindCoverage` 仅统计 search、context 和本次 trace 实际暴露的证据；对应名称记录在 `observed.retrievedEntities`、`retrievedSourceRefs`、`retrievedEdgeKinds`。`retrievalEvidencePassed` 要求原有检查和返回证据覆盖同时通过。`contextIrrelevantRatio` 是返回上下文中不属于预期文档的项目占比；空结果占比为零，但不代表召回成功。
+
+## 固定语料与新问题验证
+
+检索变化应冻结源码版本或文件哈希、索引范围、问题集和字符预算。按预期文件逐条比较返回证据，同时对比最初基线和最近采用的版本；完整 MCP 返回保留在公开发布包之外。分别测量目标章节进入候选集的比例，以及打包后保留的证据。
+
+新问题在实施前固定，仅用于验证，并说明来源。依据同一语料由维护者编写的新题，不能证明独立用户的使用效果。保留严格字符串评分；接受等价措辞时应明确列出。除完整命中题数外，还应逐条报告证据增加和丢失。固定集的证据分数不代表模型最终答案正确率。
 
 ## 可重复的性能样本
 

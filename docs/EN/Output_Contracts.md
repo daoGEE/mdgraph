@@ -74,10 +74,12 @@ When semantic retrieval is requested but cannot run, `search` still returns FTS5
 
 - `query`: original query text.
 - `maxChars`: configured context budget.
-- `usedChars`: packed `content` plus optional `cardSummary` character count.
+- `usedChars`: the sum of packed `content` and optional `cardSummary` lengths, measured in JavaScript UTF-16 code units.
 - `packing`: additive packing metadata with `strategy`; opt-in MMR also reports `similarity`, `mmrLambda`, and optional `redundancySkippedItems`.
 - `semanticDiagnostic`: optional provider fallback details; absent when semantic retrieval was not requested or completed normally.
-- `items`: context items with `nodeId`, `documentId`, optional `sectionId`, optional `anchor`, `path`, `title`, optional `heading`, optional `lines`, `reason`, `matchedEntities`, optional `edgePath`, optional `sourceRefs`, optional `riskNotes`, optional `cardSummary`, and `content`.
+- `items`: context items with `nodeId`, `documentId`, optional `sectionId`, optional `anchor`, `path`, `title`, optional `heading`, optional `lines`, `reason`, `matchedEntities`, optional `edgePath`, optional `sourceRefs`, optional `riskNotes`, optional `cardSummary`, optional `truncated`, and `content`.
+
+`truncated: true` identifies a partial section. Its `lines` cover the returned excerpt; the retained section identity and anchor resolve the complete source. Known-file evidence shares the same `maxChars` budget with ordinary search and graph evidence. The budget excludes JSON keys, reasons, paths, other metadata, and text-format headings; it is not a token budget or a limit on the serialized MCP response.
 
 `cardSummary` is an experimental deterministic Knowledge Card summary. It is added only to the highest-ranked packed items when the original document content leaves spare budget; it is omitted if the complete summary does not fit, preserving original content and recovery fields.
 

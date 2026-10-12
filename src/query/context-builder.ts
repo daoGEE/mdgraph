@@ -5,6 +5,7 @@ import type { EmbeddingDiagnostic } from "../semantic/provider.js";
 import { scanContentRiskLines } from "../utils/content-risk.js";
 import { normalizePath, uniqueStrings } from "../utils/text.js";
 import { createKnowledgeCardBuilder } from "./knowledge-card.js";
+import { ftsQueryFor, ftsQueryGroups } from "../utils/fts.js";
 
 const DEFAULT_MAX_CONTEXT_NODES = 16;
 const DEFAULT_MAX_CONTEXT_CARD_SUMMARIES = 4;
@@ -13,6 +14,7 @@ export const CONTEXT_PACKING_STRATEGIES = [CONTEXT_PACKING_STRATEGY, "mmr"] as c
 export type ContextPackingStrategy = typeof CONTEXT_PACKING_STRATEGIES[number];
 export const DEFAULT_MMR_LAMBDA = 0.65;
 const MMR_SAME_DOCUMENT_REDUNDANCY_THRESHOLD = 0.8;
+const KNOWN_FILE_SECTION_LIMIT = 4;
 
 export interface ContextItem {
   nodeId: string;
@@ -30,6 +32,7 @@ export interface ContextItem {
   riskNotes?: string[];
   cardSummary?: string;
   content: string;
+  truncated?: boolean;
 }
 
 export interface ContextEdgePathStep {
@@ -120,6 +123,7 @@ interface ContextCandidate extends ContextItem {
   trustTierDeclared: boolean;
   score: number;
   direct: boolean;
+  known?: boolean;
 }
 
 interface ExpansionQueueItem {
@@ -207,7 +211,7 @@ export function buildContextFromSearchResults(
   const maxDepth = positiveIntegerOr(options.maxDepth, config.search.maxDepth);
   const collection = collectContextCandidates(repository, config, results, maxDepth);
   const candidates = knownFiles.length
-    ? mergeKnownFileCandidates(repository, collection.candidates, knownFiles)
+    ? mergeKnownFileCandidates(repository, collection.candidates, knownFiles, query, maxChars)
     : collection.candidates;
   const packingStrategy = options.packingStrategy ?? CONTEXT_PACKING_STRATEGY;
   const packed = packContext(
@@ -251,22 +255,27 @@ export function buildContextFromSearchResults(
 function mergeKnownFileCandidates(
   repository: GraphRepository,
   candidates: ContextCandidate[],
-  knownFiles: string[]
+  knownFiles: string[],
+  query: string,
+  maxChars: number
 ): ContextCandidate[] {
   const merged = new Map<string, ContextCandidate>();
   for (const candidate of candidates) {
     addCandidate(merged, candidate);
   }
   knownFiles.forEach((knownFile, index) => {
-    for (const candidate of candidatesForKnownFile(repository, knownFile, index)) {
+    for (const candidate of candidatesForKnownFile(repository, knownFile, index, query, Math.floor(maxChars / knownFiles.length))) {
       addCandidate(merged, candidate);
     }
   });
   return orderContextCandidates([...merged.values()]);
 }
 
-function candidatesForKnownFile(repository: GraphRepository, knownFile: string, index: number): ContextCandidate[] {
+function candidatesForKnownFile(repository: GraphRepository, knownFile: string, index: number, query: string, documentBudget: number): ContextCandidate[] {
   const resolution = resolveKnownFile(repository, knownFile);
+  if (resolution?.kind === "document") {
+    return candidatesForKnownDocument(repository, resolution.id, knownFile, index, query, documentBudget);
+  }
   if (resolution?.kind !== "source_ref") {
     const directRow = resolution ? repository.contextChunkForNode(resolution.id) : undefined;
     return directRow ? [candidateFromKnownRow(directRow, `known file ${knownFile}`, index)] : [];
@@ -275,10 +284,28 @@ function candidatesForKnownFile(repository: GraphRepository, knownFile: string, 
   return repository.edgesForNode(resolution.id)
     .map((edge) => {
       const otherId = edge.fromId === resolution.id ? edge.toId : edge.fromId;
+      if (repository.getNode(otherId)?.kind === "document") {
+        return candidatesForKnownDocument(repository, otherId, `${knownFile} via ${edge.kind}/${edge.provenance}`, index, query, documentBudget);
+      }
       const row = repository.contextChunkForNode(otherId);
-      return row ? candidateFromKnownRow(row, `known file ${knownFile} via ${edge.kind}/${edge.provenance}`, index) : undefined;
+      return row ? [candidateFromKnownRow(row, `known file ${knownFile} via ${edge.kind}/${edge.provenance}`, index)] : [];
     })
-    .filter((candidate): candidate is ContextCandidate => Boolean(candidate));
+    .flat();
+}
+
+function candidatesForKnownDocument(repository: GraphRepository, documentId: string, knownFile: string, index: number, query: string, documentBudget: number): ContextCandidate[] {
+  const rows = repository.contextChunksForDocument(documentId);
+  if (rows.reduce((sum, row) => sum + row.chunk.content.length, 0) <= documentBudget) {
+    return rows.map((row) => candidateFromKnownRow(row, `known file ${knownFile}; complete document`, index));
+  }
+  const ftsQuery = ftsQueryFor(query);
+  const matches = ftsQuery ? repository.searchChunks(ftsQuery, KNOWN_FILE_SECTION_LIMIT, documentId) : [];
+  const candidates = matches.map((row) => candidateFromKnownRow(row, `known file ${knownFile}; FTS5 section match`, index));
+  const overview = rows[0];
+  if (overview && !matches.some((row) => row.chunk.id === overview.chunk.id)) {
+    candidates.push(candidateFromKnownRow(overview, `known file ${knownFile}; document overview`, index));
+  }
+  return candidates;
 }
 
 function resolveKnownFile(repository: GraphRepository, knownFile: string): NodeRecord | undefined {
@@ -308,8 +335,9 @@ function candidateFromKnownRow(row: ChunkSearchRow, reason: string, index: numbe
     documentStatus: row.document.status,
     trustTier: row.document.trustTier,
     trustTierDeclared: hasDeclaredTrustTier(row.document),
-    score: 10_000 - index,
-    direct: true
+    score: 100 - row.rank - index / 1000,
+    direct: true,
+    known: true
   };
 }
 
@@ -509,8 +537,9 @@ function riskNotesForCandidate(candidate: ContextCandidate): string[] {
 
 function orderContextCandidates(candidates: ContextCandidate[]): ContextCandidate[] {
   return [
-    ...orderContextCandidatesByPath(candidates.filter((candidate) => candidate.direct).sort(compareContextCandidates)),
-    ...orderContextCandidatesByPath(candidates.filter((candidate) => !candidate.direct).sort(compareContextCandidates))
+    ...orderContextCandidatesByPath(candidates.filter((candidate) => candidate.known).sort(compareContextCandidates)),
+    ...candidates.filter((candidate) => candidate.direct && !candidate.known).sort(compareContextCandidates),
+    ...orderContextCandidatesByPath(candidates.filter((candidate) => !candidate.direct && !candidate.known).sort(compareContextCandidates))
   ];
 }
 
@@ -561,23 +590,50 @@ function packContext(
   let usedChars = 0;
   let budgetTruncatedItems = 0;
   let budgetSkippedItems = 0;
+  const knownBudgets = knownDocumentBudgets(ranking.candidates, maxChars);
+  // Leave room for other direct evidence when a broad navigation section is large.
+  const directCount = Math.max(1, candidates.filter((candidate) => candidate.direct && !candidate.known).length);
+  const balancedQuery = ftsQueryGroups(query).some((tokens) => tokens.length > 12);
+  const directSectionBudget = Math.max(1, Math.floor(maxChars / Math.min(6, directCount)));
+  const directBudgets = balancedQuery
+    ? allocateContextBudgets(
+      ranking.candidates.filter((candidate) => candidate.direct && !candidate.known)
+        .map((candidate) => [candidate.nodeId, candidate.content.length]),
+      maxChars - [...knownBudgets.values()].reduce((sum, chars) => sum + chars, 0)
+    )
+    : undefined;
+  const knownUsed = new Map<string, number>();
+  const deferred: ContextCandidate[] = [];
 
-  for (let index = 0; index < ranking.candidates.length; index += 1) {
-    const candidate = ranking.candidates[index];
+  const ordered = [...ranking.candidates];
+  for (let index = 0; index < ordered.length; index += 1) {
+    const candidate = ordered[index];
     const remaining = maxChars - usedChars;
     if (remaining <= 0) {
-      budgetSkippedItems += ranking.candidates.length - index;
+      budgetSkippedItems += ordered.length - index;
       break;
     }
-    const content = trimToBudget(candidate.content, remaining);
+    const available = candidate.known
+      ? Math.min(remaining, (knownBudgets.get(candidate.path) ?? 0) - (knownUsed.get(candidate.path) ?? 0))
+      : Math.min(remaining, candidate.direct ? directBudgets?.get(candidate.nodeId) ?? directSectionBudget : remaining);
+    if (available <= 0) {
+      if (candidate.known) deferred.push({ ...candidate, known: false });
+      else budgetSkippedItems += 1;
+      if (index === ordered.length - 1) ordered.push(...deferred.splice(0));
+      continue;
+    }
+    const excerpt = contextExcerpt(candidate, query, available);
+    const content = excerpt.content;
     if (!content) {
       budgetSkippedItems += 1;
+      if (index === ordered.length - 1) ordered.push(...deferred.splice(0));
       continue;
     }
     if (content.length < candidate.content.length) {
       budgetTruncatedItems += 1;
     }
     usedChars += content.length;
+    if (candidate.known) knownUsed.set(candidate.path, (knownUsed.get(candidate.path) ?? 0) + content.length);
     items.push({
       nodeId: candidate.nodeId,
       documentId: candidate.documentId,
@@ -586,14 +642,16 @@ function packContext(
       path: candidate.path,
       title: candidate.title,
       heading: candidate.heading,
-      lines: candidate.lines,
+      lines: excerpt.lines,
       reason: candidate.reason,
       matchedEntities: candidate.matchedEntities,
       edgePath: candidate.edgePath,
       sourceRefs: candidate.sourceRefs,
       riskNotes: candidate.riskNotes,
-      content
+      content,
+      ...(content.length < candidate.content.length ? { truncated: true } : {})
     });
+    if (index === ordered.length - 1) ordered.push(...deferred.splice(0));
   }
 
   const withCardSummaries = addContextCardSummaries(repository, items, maxChars - usedChars);
@@ -621,6 +679,26 @@ function packContext(
     budgetSkippedItems,
     redundancySkippedItems: ranking.redundancySkippedItems
   };
+}
+
+function knownDocumentBudgets(candidates: ContextCandidate[], maxChars: number): Map<string, number> {
+  const demand = new Map<string, number>();
+  for (const candidate of candidates.filter((item) => item.known)) {
+    demand.set(candidate.path, (demand.get(candidate.path) ?? 0) + candidate.content.length);
+  }
+  return allocateContextBudgets([...demand], maxChars);
+}
+
+function allocateContextBudgets(demand: Array<[string, number]>, maxChars: number): Map<string, number> {
+  const documents = [...demand].sort((left, right) => left[1] - right[1]);
+  const budgets = new Map<string, number>();
+  let remaining = maxChars;
+  documents.forEach(([documentPath, chars], index) => {
+    const allocated = Math.min(chars, Math.floor(remaining / (documents.length - index)));
+    budgets.set(documentPath, allocated);
+    remaining -= allocated;
+  });
+  return budgets;
 }
 
 function addContextCardSummaries(
@@ -704,7 +782,9 @@ function rankCandidatesWithMmr(
         mmrScore: lambda * queryRelevance - (1 - lambda) * mostRedundant.value
       };
     }).sort((left, right) => (
-      right.mmrScore - left.mmrScore
+      Number(Boolean(right.candidate.known)) - Number(Boolean(left.candidate.known))
+      || Number(right.candidate.direct) - Number(left.candidate.direct)
+      || right.mmrScore - left.mmrScore
       || right.queryRelevance - left.queryRelevance
       || left.order - right.order
     ));
@@ -836,9 +916,34 @@ function seedsFromSearchResult(result: SearchResult): Array<{ nodeId: string }> 
 function addCandidate(candidates: Map<string, ContextCandidate>, candidate: ContextCandidate): void {
   const key = candidate.nodeId;
   const existing = candidates.get(key);
-  if (!existing || candidate.score > existing.score || (candidate.direct && !existing.direct)) {
-    candidates.set(key, candidate);
+  if (existing?.direct && !candidate.direct) return;
+  if (!existing || candidate.score > existing.score || (candidate.direct && !existing.direct) || candidate.known) {
+    candidates.set(key, existing ? {
+      ...candidate,
+      known: candidate.known || existing.known,
+      score: Math.max(candidate.score, existing.score),
+      matchedEntities: uniqueStrings([...existing.matchedEntities, ...candidate.matchedEntities]),
+      reason: uniqueStrings([existing.reason, candidate.reason]).join("; ")
+    } : candidate);
   }
+}
+
+function contextExcerpt(candidate: ContextCandidate, query: string, maxChars: number): Pick<ContextItem, "content" | "lines"> {
+  if (candidate.content.length <= maxChars) return { content: candidate.content, lines: candidate.lines };
+  const tokens = uniqueStrings(ftsQueryGroups(query).flat());
+  const paragraphs = [...candidate.content.matchAll(/[^\n]+(?:\n(?!\n)[^\n]+)*/gu)];
+  const best = paragraphs.map((match) => ({
+    offset: match.index,
+    content: match[0],
+    score: tokens.filter((token) => match[0].toLowerCase().includes(token)).length
+  })).sort((left, right) => right.score - left.score || left.offset - right.offset)[0];
+  const start = best?.score ? best.offset : 0;
+  const content = trimToBudget(candidate.content.slice(start), maxChars);
+  const firstLine = candidate.lines ? candidate.lines.start + candidate.content.slice(0, start).split("\n").length - 1 : undefined;
+  return {
+    content,
+    lines: firstLine === undefined ? undefined : { start: firstLine, end: Math.min(candidate.lines!.end, firstLine + content.split("\n").length - 1) }
+  };
 }
 
 function edgeScore(edge: GraphEdge): number {
@@ -876,10 +981,9 @@ function trimToBudget(content: string, maxChars: number): string {
   if (content.length <= maxChars) {
     return content;
   }
-  if (maxChars <= 3) {
-    return content.slice(0, maxChars);
-  }
-  return `${content.slice(0, maxChars - 3).trimEnd()}...`.slice(0, maxChars);
+  const prefix = content.slice(0, maxChars <= 3 ? maxChars : maxChars - 3);
+  const safePrefix = /[\uD800-\uDBFF]$/u.test(prefix) ? prefix.slice(0, -1) : prefix;
+  return maxChars <= 3 ? safePrefix : `${safePrefix.trimEnd()}...`;
 }
 
 function hasDeclaredTrustTier(document: Pick<GraphDocument, "metadata">): boolean {

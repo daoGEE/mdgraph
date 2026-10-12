@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import fg from "fast-glob";
+import { glob, globSync } from "tinyglobby";
 import type { MDGraphConfig } from "../types.js";
 import { BUILT_IN_DOC_EXCLUDES } from "../config/load-config.js";
 import { isPathInsideOrEqual } from "../utils/path-safety.js";
@@ -10,11 +10,11 @@ export async function scanMarkdownFiles(projectRoot: string, config: MDGraphConf
   const ignore = await resolveIgnorePatterns(projectRoot, config);
   let entries: string[];
   try {
-    entries = await fg(config.docs.include, {
+    entries = await glob(config.docs.include, {
       cwd: projectRoot,
       absolute: true,
       onlyFiles: true,
-      unique: true,
+      expandDirectories: false,
       dot: false,
       followSymbolicLinks: false,
       ignore
@@ -27,7 +27,7 @@ export async function scanMarkdownFiles(projectRoot: string, config: MDGraphConf
   const allowedExtensions = config.index.parseMdx ? [".md", ".mdx"] : [".md"];
   const accepted: string[] = [];
 
-  for (const entry of entries.sort()) {
+  for (const entry of [...new Set(entries)].sort()) {
     if (!isPathInsideOrEqual(projectRoot, entry)) {
       continue;
     }
@@ -47,11 +47,11 @@ export function scanMarkdownFilesSync(projectRoot: string, config: MDGraphConfig
   const ignore = resolveIgnorePatternsSync(projectRoot, config);
   let entries: string[];
   try {
-    entries = fg.sync(config.docs.include, {
+    entries = globSync(config.docs.include, {
       cwd: projectRoot,
       absolute: true,
       onlyFiles: true,
-      unique: true,
+      expandDirectories: false,
       dot: false,
       followSymbolicLinks: false,
       ignore
@@ -62,7 +62,7 @@ export function scanMarkdownFilesSync(projectRoot: string, config: MDGraphConfig
   }
 
   const allowedExtensions = config.index.parseMdx ? [".md", ".mdx"] : [".md"];
-  return entries.sort().filter((entry) => {
+  return [...new Set(entries)].sort().filter((entry) => {
     if (!isPathInsideOrEqual(projectRoot, entry)) {
       return false;
     }

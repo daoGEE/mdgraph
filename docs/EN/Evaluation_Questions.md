@@ -79,7 +79,7 @@ For each question, compare agent behavior with and without MDGraph attached:
 - Whether the context returned by MDGraph is sufficient without follow-up file inspection.
 - Time and tool-call count for the full agent run.
 - `mdgraph eval` metrics: top-K document recall, expected-section recall, context precision, trace success, latency, returned character count, budget fit, fanout, context diversity, reason coverage, and ranking reason coverage.
-- `mdgraph eval` ranking report: query mode, RRF search fusion channels, compatibility context packing strategy, optional reranker status, and semantic-active case count. Use the focused context regression suite to compare opt-in true MMR against that frozen default.
+- `mdgraph eval` ranking report: query mode, RRF search fusion channels, compatibility context packing strategy, optional reranker status, and semantic-active case count. Use the focused context regression suite to compare opt-in true MMR against the current deterministic default, recording the code version and character budget.
 
 Use `mdgraph report --benchmark benchmark-runs.json --json` for A/B reporting on these questions. It consumes structured run records and reports aggregate deltas; full transcripts should remain outside public docs.
 
@@ -88,6 +88,12 @@ Use `mdgraph report --benchmark benchmark-runs.json --json` for A/B reporting on
 The legacy `entityRecall`, `sourceRefRecall`, and `edgeKindCoverage` metrics measure existence in the index (and trace for edge kinds). Their meaning and the legacy `passed` result remain unchanged. They do not establish that a query returned the evidence.
 
 Use `retrievedEntityRecall`, `retrievedSourceRefRecall`, and `retrievedEdgeKindCoverage` to measure evidence exposed by search, context, and the requested trace. `observed.retrievedEntities`, `retrievedSourceRefs`, and `retrievedEdgeKinds` identify that evidence. `retrievalEvidencePassed` requires both the legacy checks and complete returned-evidence coverage. `contextIrrelevantRatio` measures the fraction of returned context items outside the expected document set; an empty result has ratio zero but cannot establish recall.
+
+## Fixed-corpus and held-out query checks
+
+For retrieval changes, freeze the source revision or file hashes, index scope, question set, and character budget. Compare returned path-specific evidence against both the original baseline and the latest accepted version, retaining raw MCP responses outside public release artifacts. Separate target-section candidate recall from evidence retained after packing.
+
+Freeze new questions before implementation and use them only for validation. Report their provenance: source-derived, maintainer-authored questions do not establish independent-user effectiveness. Preserve literal scores; any accepted equivalent wording must be declared explicitly. Report per-evidence gains and losses as well as aggregate complete-question counts. The fixed-set evidence score does not measure final model-answer accuracy.
 
 ## Reproducible performance samples
 

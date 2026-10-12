@@ -959,7 +959,8 @@ function formatContext(context: ReturnType<typeof buildContext>): string {
       const heading = item.heading ? `# ${item.heading}` : item.title;
       const lines = item.lines ? `:${item.lines.start}` : "";
       const cardSummary = item.cardSummary ? `\nKnowledge Card: ${item.cardSummary}` : "";
-      return `## ${index + 1}. ${item.path}${lines}\nReason: ${item.reason}${cardSummary}\n${heading}\n${item.content}`;
+      const excerptNotice = item.truncated ? "\nPartial section: use the node or anchor to read the complete source." : "";
+      return `## ${index + 1}. ${item.path}${lines}\nReason: ${item.reason}${cardSummary}${excerptNotice}\n${heading}\n${item.content}`;
     })
     .join("\n\n");
   if (!context.debug) {

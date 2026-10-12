@@ -7,7 +7,7 @@ import { DEFAULT_CONFIG, configPath, databasePath, initConfig, initProjectConfig
 import { openExistingDatabase } from "../src/db/connection.js";
 import { parseMarkdownDocument } from "../src/parser/markdown-parser.js";
 import { LinkResolver } from "../src/resolution/link-resolver.js";
-import { scanMarkdownFiles } from "../src/scanner/file-scanner.js";
+import { scanMarkdownFiles, scanMarkdownFilesSync } from "../src/scanner/file-scanner.js";
 
 let tempDirs: string[] = [];
 
@@ -19,6 +19,29 @@ afterEach(() => {
 });
 
 describe("configuration loading", () => {
+  it("preserves explicit glob patterns, exclusions, uniqueness, hidden files and symlink boundaries", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-glob-compat-"));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-glob-outside-"));
+    tempDirs.push(root, outside);
+    fs.mkdirSync(path.join(root, "docs"));
+    fs.mkdirSync(path.join(root, "docs", "private"));
+    for (const name of ["a.md", "b.mdx", "skip.md", ".hidden.md"]) {
+      fs.writeFileSync(path.join(root, "docs", name), "# Document\n");
+    }
+    fs.writeFileSync(path.join(root, "docs", "private", "secret.md"), "# Private\n");
+    fs.writeFileSync(path.join(outside, "outside.md"), "# Outside\n");
+    fs.symlinkSync(outside, path.join(root, "docs", "linked"), process.platform === "win32" ? "junction" : "dir");
+    const config = {
+      ...DEFAULT_CONFIG,
+      docs: { include: ["docs/**/*.{md,mdx}", "docs/a.md", "!docs/skip.md"], exclude: ["docs/private/**"] },
+      index: { ...DEFAULT_CONFIG.index, parseMdx: true, followGitignore: false }
+    };
+    expect((await scanMarkdownFiles(root, config)).map((file) => path.relative(root, file).split(path.sep).join("/"))).toEqual(["docs/a.md", "docs/b.mdx"]);
+    expect(scanMarkdownFilesSync(root, config).map((file) => path.relative(root, file).split(path.sep).join("/"))).toEqual(["docs/a.md", "docs/b.mdx"]);
+    expect(await scanMarkdownFiles(root, { ...config, docs: { include: ["docs"], exclude: [] } })).toEqual([]);
+    expect((await scanMarkdownFiles(root, { ...config, docs: { include: ["docs/@(a|b).{md,mdx}"], exclude: [] } })).map((file) => path.basename(file))).toEqual(["a.md", "b.mdx"]);
+  });
+
   it("loads defaults, initialized config, and reports invalid JSON with the config path", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-config-"));
     tempDirs.push(root);

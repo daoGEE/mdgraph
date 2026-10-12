@@ -318,7 +318,7 @@ export class GraphRepository {
     ));
   }
 
-  searchChunks(ftsQuery: string, limit: number): ChunkSearchRow[] {
+  searchChunks(ftsQuery: string, limit: number, documentId?: string): ChunkSearchRow[] {
     const rows = this.db.prepare(`
       SELECT
         d.id AS d_id, d.path AS d_path, d.title AS d_title, d.type AS d_type, d.status AS d_status,
@@ -334,9 +334,10 @@ export class GraphRepository {
       JOIN documents d ON d.id = c.document_id
       LEFT JOIN sections s ON s.id = c.section_id
       WHERE chunks_fts MATCH ?
-      ORDER BY rank ASC
+      ${documentId ? "AND d.id = ?" : ""}
+      ORDER BY rank ASC, c.id ASC
       LIMIT ?
-    `).all(ftsQuery, limit) as Record<string, unknown>[];
+    `).all(...(documentId ? [ftsQuery, documentId, limit] : [ftsQuery, limit])) as Record<string, unknown>[];
 
     return rows.map((row) => ({
       document: rowToDocument(row, "d_"),
@@ -344,6 +345,26 @@ export class GraphRepository {
       chunk: rowToChunk(row, "c_"),
       rank: numberValue(row.rank)
     }));
+  }
+
+  contextChunksForDocument(documentId: string): ChunkSearchRow[] {
+    const rows = this.db.prepare(`
+      SELECT
+        d.id AS d_id, d.path AS d_path, d.title AS d_title, d.type AS d_type, d.status AS d_status,
+        d.hash AS d_hash, d.trust_tier AS d_trust_tier, d.updated_at AS d_updated_at,
+        d.indexed_at AS d_indexed_at, d.metadata_json AS d_metadata_json,
+        s.id AS s_id, s.document_id AS s_document_id, s.anchor AS s_anchor, s.heading AS s_heading,
+        s.level AS s_level, s.start_line AS s_start_line, s.end_line AS s_end_line, s.content AS s_content,
+        c.id AS c_id, c.document_id AS c_document_id, c.section_id AS c_section_id, c.content AS c_content,
+        c.token_estimate AS c_token_estimate, c.metadata_json AS c_metadata_json,
+        0 AS rank
+      FROM chunks c
+      JOIN documents d ON d.id = c.document_id
+      LEFT JOIN sections s ON s.id = c.section_id
+      WHERE d.id = ?
+      ORDER BY s.start_line ASC, c.id ASC
+    `).all(documentId) as Record<string, unknown>[];
+    return rows.map(rowToChunkSearchRow);
   }
 
   findEntitiesByNormalizedNames(names: string[]): GraphEntity[] {

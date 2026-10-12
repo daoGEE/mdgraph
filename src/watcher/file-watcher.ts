@@ -1,7 +1,11 @@
 import chokidar, { type FSWatcher } from "chokidar";
-import type { Stats } from "node:fs";
+import { readFileSync, statSync, type Stats } from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../config/load-config.js";
+import { openExistingDatabase } from "../db/connection.js";
+import { GraphRepository } from "../db/repositories.js";
+import { contentHash } from "../utils/id.js";
+import { relativeUnixPath } from "../utils/text.js";
 import { indexProject, type IndexResult } from "../indexer.js";
 import { resolveIgnorePatterns } from "../scanner/file-scanner.js";
 import { WatchHealthTracker, type WatchHealthSnapshot } from "./watch-health.js";
@@ -42,6 +46,7 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
   let activeIndex: Promise<void> | undefined;
   let reloadInFlight: Promise<void> | undefined;
   let reloadQueued = false;
+  let indexedDocuments = new Map<string, { id: string; hash: string }>();
 
   const runIndex = async (): Promise<void> => {
     if (closed) {
@@ -56,6 +61,17 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
     activeIndex = (async () => {
       try {
         const result = await indexProject(projectRoot, { semantic: options.semantic });
+        try {
+          const db = openExistingDatabase(projectRoot);
+          try {
+            indexedDocuments = new GraphRepository(db).documentHashes();
+          } finally {
+            db.close();
+          }
+        } catch {
+          // Keep events eligible for indexing when the hash snapshot is unavailable.
+          indexedDocuments.clear();
+        }
         health.recordIndexSuccess();
         notifyIndexed(options.onIndexed, result);
       } catch (error) {
@@ -86,24 +102,36 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
     }, debounceMs);
   };
 
-  const scheduleIndexForMarkdown = (filePath: string): void => {
+  const scheduleIndexForMarkdown = (filePath: string, event: string): void => {
     const lower = filePath.toLowerCase();
     if (lower.endsWith(".md") || (config.index.parseMdx && lower.endsWith(".mdx"))) {
+      const absolutePath = path.resolve(projectRoot, filePath);
+      const indexed = indexedDocuments.get(relativeUnixPath(projectRoot, absolutePath));
+      if (event === "change" && indexed) {
+        try {
+          // Native watch can report a file read as a change; indexed content decides.
+          if (statSync(absolutePath).size <= config.index.maxFileBytes
+            && contentHash(readFileSync(absolutePath, "utf8")) === indexed.hash) return;
+        } catch {
+          // Let indexing diagnose unreadable or concurrently removed documents.
+        }
+      }
       scheduleIndex();
     }
   };
 
   const bindWatcher = (candidate: FSWatcher): void => {
-    const onFileEvent = (filePath: string): void => {
+    const onFileEvent = async (event: string, filePath: string): Promise<void> => {
       if (isWatchControlFile(projectRoot, filePath)) {
         void reloadWatchRules();
         return;
       }
-      scheduleIndexForMarkdown(filePath);
+      if (activeIndex) await activeIndex;
+      if (!closed) scheduleIndexForMarkdown(filePath, event);
     };
-    candidate.on("add", onFileEvent);
-    candidate.on("change", onFileEvent);
-    candidate.on("unlink", onFileEvent);
+    candidate.on("add", (filePath) => onFileEvent("add", filePath));
+    candidate.on("change", (filePath) => onFileEvent("change", filePath));
+    candidate.on("unlink", (filePath) => onFileEvent("unlink", filePath));
     candidate.on("error", (error) => {
       if (!ready) return;
       health.recordError(error, "runtime");

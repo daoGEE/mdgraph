@@ -16,14 +16,17 @@ MDGraph 默认组合确定性的全文、实体与图检索。真实 embedding p
 
 ## 搜索通道
 
-`search` 会组合并去重四类可解释通道：
+`search` 会组合并去重三类可解释通道：
 
 - FTS5 chunk 匹配；连续中文、日文和韩文会增加轻量 CJK n-gram token。
 - 精确技术实体匹配。
-- 匹配实体和文档周围的图邻居。
 - 当支持的 provider 已启用、完成索引并被请求时，增加可选 embedding vector 匹配。
 
-Reciprocal rank fusion（RRF）会融合当前激活的通道。结果保留原因、命中实体、edge provenance，以及可选的 semantic provider/model metadata。语义结果是附加信号，不会替代确定性通道。
+Reciprocal rank fusion（RRF）会融合当前激活的通道。搜索结果保留原因、命中实体和可选的 semantic provider/model metadata；context 图扩展还会报告边的 provenance。语义结果是附加信号，不会替代确定性通道。 图邻居由后续 context 构建阶段引入。
+
+FTS 查询先去重，再把最多 48 个词元分配到各查询组的前后部分。Latin 标识符、完整数字版本号和日期保留各自的查询组；CJK 二元和三元片段共同分配名额。检索先取有界候选集，候选数量与最终结果数量分开控制；FTS 候选先按查询组覆盖比例排序，相同时用 BM25 决定顺序，再参与 RRF。覆盖比例表示各组词元在正文中出现的比例。
+
+当任一查询组包含超过 12 个词元片段时，候选范围也随已索引文档数量增长，最多 128 条；较小索引保持原有按结果数量计算的范围。覆盖比例除以 `sqrt(max(300, 章节字符数) / 300)`，FTS 基础分不再包含原始 BM25；短关键词查询仍保留 BM25 基础分。实体／语义通道融合，以及文档可信级别和生命周期状态，也会影响最终顺序。这仍是词法匹配，不代表能理解同义改写。
 
 ## 语义 Provider
 
@@ -83,7 +86,13 @@ Unicode-aware 规则可识别 `POST /接口/登录` 这样的 CJK API path、`�
 
 `context` 从排序后的 search section 开始，通过非 containment edge 做有界图扩展，并在字符预算内打包入选 section。
 
-兼容默认策略 `mmr-style-document-round-robin` 按文档轮询引入候选。它保持确定性和既有行为，但不会计算候选之间的相关性与冗余。
+默认策略继续使用 `mmr-style-document-round-robin` 这一名称。已知文件的证据先按文档轮流引入，其他直接搜索命中保持相关度顺序，图扩展候选随后按文档轮询。这样，高排名章节不会因为同一文件已出现过而被推迟到许多低排名文档之后。该策略保持确定性，不计算候选之间的两两冗余。
+
+MCP `knownFiles` 和库选项接受文档路径、明确的 `path#anchor` 章节，以及已索引的源码引用。短文档在初始预算份额内可贡献全部章节；长文档贡献文件内部 FTS 按 BM25 排序的前四个章节及文档概述。SQL 在限制候选数量前先限定文件。源码引用沿既有图边使用同一文档选择方法；明确的章节保留其节点身份。
+
+已知文档按候选正文的实际长度共享字符预算，短文档未使用的额度交给长文档。当任一查询组包含超过 12 个词元片段时，直接候选按实际正文长度分配剩余预算，之后才打包图扩展；短关键词查询按最多六个直接候选计算初始单项份额。
+
+部分正文从与查询相关的段落开始，带有 `truncated: true`，行号对应实际返回的片段。需要完整原文时，使用保留的路径、章节身份或锚点定位并读取相应 Markdown。原始正文和可选 Card 摘要的总长度仍不超过 `maxChars`。
 
 真正的 MMR 必须显式选择：
 
@@ -92,7 +101,7 @@ mdgraph context --packing mmr --mmr-lambda 0.65 --debug --json \
   --path /path/to/project "session recovery"
 ```
 
-MCP caller 使用 `packingStrategy: "mmr"` 选择同一行为，也可以提供 `mmrLambda`。MMR 每一步最大化：
+MCP caller 使用 `packingStrategy: "mmr"` 选择同一行为；CLI 和库调用也可以提供 `mmrLambda`。MMR 在已知文件、直接搜索命中和图扩展候选各自的优先级内最大化：
 
 ```text
 lambda * queryRelevance - (1 - lambda) * maximumSimilarityToSelected

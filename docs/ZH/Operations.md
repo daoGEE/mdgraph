@@ -38,6 +38,8 @@ mdgraph watch --path /path/to/project
 mdgraph serve --mcp --path /path/to/project
 ```
 
+原生 Markdown 变更事件会与最近一次成功索引保存的文件内容哈希比较。文件内容相同不会再次触发索引回调；真实修改、新增、删除和配置变更仍按原有流程更新。索引运行期间收到的事件会在本次索引结束后检查。
+
 Watcher 通过 `WatchHandle.getHealth()` 暴露进程内 health snapshot。集成 MCP serving 会把它加入 `mdgraph_status.structuredContent.watchHealth`。
 
 | 状态 | 含义 | 运维动作 |
