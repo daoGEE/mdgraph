@@ -2,54 +2,118 @@
 
 # MDGraph
 
-### Your repository already explains itself. Make the connections visible to coding agents.
+### Find the project documentation your coding agent needs.
 
-**MDGraph turns project Markdown into a local, explainable graph—so agents know what to read, how documents relate, and why each result matters.**
+**MDGraph indexes project Markdown into a local graph and gives coding agents relevant source sections, document relationships, and reasons for each result.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI](https://github.com/daoGEE/mdgraph/actions/workflows/ci.yml/badge.svg)](https://github.com/daoGEE/mdgraph/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/Node-22%2B%20with%20FTS5-brightgreen.svg)](https://nodejs.org/)
 [![Release](https://img.shields.io/github/v/release/daoGEE/mdgraph?include_prereleases&label=release)](https://github.com/daoGEE/mdgraph/releases)
 
-<a href="./README-ZH.md">简体中文</a> · <a href="./docs/EN/README.md">Documentation</a> · <a href="./docs/EN/Architecture.md">Architecture</a> · <a href="./docs/EN/Agent_Integration.md">Agent Integration</a> · <a href="./docs/EN/Public_Contracts.md">Public Contracts</a>
+<a href="./README-ZH.md">简体中文</a> · <a href="./docs/EN/README.md">Documentation</a> · <a href="./docs/EN/Agent_Integration.md">Agent Integration</a>
 
 </div>
 
----
+A coding task may depend on an architecture decision, an API specification, and an operational note in different files. MDGraph combines keyword and entity matches with graph expansion, then packs relevant original sections within a character budget. Each result retains its document location and selection reason so the agent can cite it or continue reading.
 
-## Stop Rediscovering the Same Architecture
+Use it to gather documentation before a task, find documents that reference a source path, or follow relationships between decisions and designs. The core pipeline runs locally and needs no LLM or embedding service. MDGraph returns documentation evidence; your coding agent uses that evidence to reason about the task.
 
-The answer is usually already in the repository—split across an ADR, a design doc, an API note, and the runbook nobody remembered to open.
+## A Real Cross-Document Query
 
-Text search finds matching words. MDGraph finds the surrounding decision, the connected documents, and the path between them. It then gives the agent a compact context package with explicit reasons and provenance.
+Suppose MCP file watching reports `ENOSPC`. The agent needs both the recovery rules and the server setup that uses that watcher.
 
-```text
-$ mdgraph context "How does indexing flow from Markdown files to agent context?"
+```mermaid
+flowchart LR
+    query["Query<br/>ENOSPC"]
+    operations["Operations<br/>Direct match<br/>Watch failure recovery"]
+    directory["Documentation index<br/>Use MDGraph"]
+    integration["Agent Integration<br/>Related result<br/>MCP server startup"]
 
-docs/EN/Architecture.md:59  ·  Indexing Flow
-Reason: FTS5 content match; RRF fusion
+    query ==>|Keyword match| operations
+    directory -->|Markdown link| operations
+    directory -.->|Markdown link / graph expansion| integration
 
-1. scanMarkdownFiles selects candidate Markdown files.
-2. parseMarkdownDocument reads front matter and Markdown structure.
-3. buildGraphRecords creates nodes, chunks, vectors, and edges.
-4. GraphRepository writes a full or incremental update.
+    classDef neutral fill:#f8fafc,stroke:#64748b,color:#334155;
+    classDef direct fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:2px;
+    classDef related fill:#fffbeb,stroke:#b45309,color:#78350f,stroke-width:2px;
+    class query,directory neutral;
+    class operations direct;
+    class integration related;
+    linkStyle 0 stroke:#2563eb,stroke-width:3px;
+    linkStyle 1 stroke:#64748b,stroke-width:1.5px;
+    linkStyle 2 stroke:#b45309,stroke-width:2px;
 ```
 
-One question. The right section. A visible reason—not a black-box answer.
+Blue marks the direct text match; orange and the dashed line mark the result found through document relationships. The document arrows preserve the actual links from the [documentation index](./docs/EN/README.md#use-mdgraph). Retrieval follows the Operations link backwards to the index, then forwards to Agent Integration.
 
----
+The following excerpts come from an actual CLI run over this repository's `docs/EN` documents with embeddings disabled. Other results and intervening lines are omitted with `[...]`; paths, reasons, and source text are retained.
 
-## From Install to First Answer
+```text
+$ mdgraph context "ENOSPC"
+
+## 1. docs/EN/Operations.md:32
+Reason: FTS5 content match; RRF fusion (fts#1)
+[...]
+Startup registration errors are fatal. A later successful index can recover an indexing failure. Runtime watch errors such as `ENOSPC` or `EMFILE` set `coverageReliable: false`; a successful manual or triggered index does not prove missed native events are recovered, so health remains degraded until restart.
+[...]
+## 4. docs/EN/Agent_Integration.md:9
+Reason: graph expansion via Operations <--LINKS_TO/markdown_link/0.9-- Use MDGraph | Use MDGraph --LINKS_TO/markdown_link/0.9--> MDGraph Agent Integration
+[...]
+For active documentation editing sessions, use `serve --mcp`; the same MCP process keeps the local graph fresh by default.
+```
+
+[Operations](./docs/EN/Operations.md#watch-modes) supplies the error-handling rules. [Agent Integration](./docs/EN/Agent_Integration.md) is reached through maintained Markdown links in the documentation index, even though that section does not mention `ENOSPC`. The result exposes that path, so the agent can distinguish a text match from related context. Your project's results depend on its indexed documents and relationships.
+
+## Quick Start
+
+You need a local project with Markdown files and Node.js `>=22.5.0` whose built-in `node:sqlite` supports FTS5. If MDGraph reports that FTS5 is unavailable, use an up-to-date Node 22 or newer build and retry. See [Operations](./docs/EN/Operations.md) for runtime troubleshooting. A `node:sqlite` experimental warning is informational when the command exits successfully.
+
+### 1. Install the CLI
 
 ```bash
 npm install -g @daogee/mdgraph
-mdgraph init --path /path/to/your/project --docs "docs/**/*.md"
-mdgraph context --path /path/to/your/project "Which ADRs constrain the authentication design?"
+mdgraph --version
 ```
 
-`init` creates a trackable `.mdgraph/config.json`, protects local graph artifacts through `.gitignore`, and builds the first index. Your Markdown and SQLite graph stay on your machine.
+### 2. Index your project
 
-### Connect an AI Coding Agent
+Replace `/absolute/path/to/project` with your project directory. Keep paths quoted if they contain spaces.
+
+```bash
+mdgraph init --path "/absolute/path/to/project"
+```
+
+`init` creates `.mdgraph/config.json`, adds rules to `.gitignore` for generated graph artifacts, and builds the first SQLite index. The configuration can be committed with your project; the graph stays in `.mdgraph/graph.db` locally.
+
+The default scans project `.md` files, including root-level README files, while respecting `.gitignore` and built-in exclusions. Existing configuration is preserved. To change the scan scope, edit `docs.include` / `docs.exclude` in `.mdgraph/config.json`, then run `mdgraph index --path "/absolute/path/to/project"`. See [Operations](./docs/EN/Operations.md) for configuration and indexing details.
+
+### 3. Confirm the index is ready
+
+```bash
+mdgraph status --freshness --path "/absolute/path/to/project"
+```
+
+Check that the document count is greater than zero and freshness is `fresh`. If the count is zero, check `docs.include`, `docs.exclude`, and `.gitignore` against the Markdown paths you intended to index, adjust those rules, and run `mdgraph index` again with the same `--path`. If the index is stale, run that indexing command before querying again.
+
+### 4. Retrieve your first context
+
+Choose a heading or entity that appears in one of your Markdown files and replace the search text below. Then replace the context question with a real task about your project.
+
+```bash
+mdgraph search --path "/absolute/path/to/project" "a heading or entity from your docs"
+mdgraph context --path "/absolute/path/to/project" "your task or documentation question"
+```
+
+`search` returns ranked locations and matching reasons. `context` returns original sections with paths, line numbers, and selection reasons, including relationship paths when graph expansion is used. If the search finds nothing, try a distinctive term copied from an indexed document and check the scan scope from step 3.
+
+For later Markdown edits, run `mdgraph index` with the same `--path` to refresh the graph. The MCP setup below watches for changes automatically.
+
+## Connect Your Coding Agent
+
+### 1. Register the MCP server
+
+Add a stdio server to your host's MCP settings using `mdgraph` as the command and `serve --mcp --path /absolute/path/to/project` as its arguments. Clients that use a JSON `mcpServers` configuration can use this template:
 
 ```json
 {
@@ -57,209 +121,74 @@ mdgraph context --path /path/to/your/project "Which ADRs constrain the authentic
     "mdgraph": {
       "type": "stdio",
       "command": "mdgraph",
-      "args": [
-        "serve",
-        "--mcp",
-        "--path",
-        "/absolute/path/to/project"
-      ]
+      "args": ["serve", "--mcp", "--path", "/absolute/path/to/project"]
     }
   }
 }
 ```
 
-The server indexes on startup and keeps the graph fresh as Markdown changes. If your MCP host does not inherit the shell `PATH`, replace `mdgraph` with the absolute path reported by `which mdgraph` (macOS/Linux) or `where mdgraph` (Windows).
+Use your host's native configuration format where it differs. [Host setup notes](./docs/EN/Agent_Integration.md#host-notes) cover Claude Code, Cursor, Copilot Chat, Codex CLI, and generic MCP clients. If the host cannot find `mdgraph`, replace the command with its absolute executable path from `which mdgraph` on macOS/Linux or `where mdgraph` on Windows.
 
----
+### 2. Enable the server and check the tools
 
-## Five Tools, One Documentation Layer
+Enable or reload the server in your host. `serve --mcp` indexes on startup and watches Markdown changes by default. Confirm that the host lists these five tools:
 
-| When the agent needs to… | It calls… | What comes back |
+| MCP tool | CLI equivalent | Use it to |
 |---|---|---|
-| Find a decision, command, path, API, or error | `mdgraph_search` | Ranked matches with reasons |
-| Start a task with the right documentation | `mdgraph_context` | A budgeted, source-backed context package |
-| Inspect a known document, section, or entity | `mdgraph_node` | The resolved node and its provenance |
-| Understand how two things connect | `mdgraph_trace` | An explainable graph path |
-| Know whether results are safe to trust | `mdgraph_status` | Index availability and freshness |
+| `mdgraph_status` | `status` | Check index availability, freshness, and integrated watcher health |
+| `mdgraph_context` | `context` | Gather relevant original sections within a character budget |
+| `mdgraph_search` | `search` | Find a document, heading, entity, command, or error |
+| `mdgraph_node` | `node` | Inspect a known document, section, entity, or source reference |
+| `mdgraph_trace` | `trace` | Follow graph paths with relationship kinds, provenance, and confidence |
 
-MDGraph extracts relationships from headings, front matter, Markdown links, WikiLinks, inline code, code blocks, and explicit source references. The core index is deterministic: no LLM-generated summaries and no remote embedding service are required.
+### 3. Verify an agent query
 
----
+Ask your agent:
 
-## Built for the Gap Between Search and Understanding
-
-| Tool | Best at | What MDGraph adds |
-|---|---|---|
-| `grep` / file search | Exact text and fast ad hoc lookup | Document relationships, ranked context, provenance, and freshness |
-| Vector RAG | Fuzzy semantic similarity across broad content | Deterministic extraction and useful local retrieval without remote models |
-| Source code graphs | Symbols, calls, and implementation structure | Decisions, runbooks, specs, and other Markdown knowledge |
-
-MDGraph does not replace those tools. It gives coding agents a documentation layer for the intent, decisions, operational knowledge, and cross-file relationships that source code alone does not carry.
-
-### Evidence With Its Limits Intact
-
-- Repository-owned evaluation fixtures cover ADRs, designs, APIs, runbooks, incidents, source references, superseded documents, and CJK retrieval.
-- Every search and context result retains a reason; graph traces retain edge kinds, provenance, and confidence.
-- Linux and Windows run the full CI gate; macOS runs build and package smoke checks.
-- The `1.0.0` public CLI, MCP, config, JSON, and schema surfaces have a documented compatibility baseline.
-
-These are deterministic engineering checks, not a claim of a completed real-agent benchmark. See [Evaluation Questions](./docs/EN/Evaluation_Questions.md) and [Public Contracts 1.0](./docs/EN/Public_Contracts_1.0.md) for the methodology and limits.
-
----
-
-## Common Commands
-
-```bash
-# Refresh the graph manually
-mdgraph index --path /your/project
-
-# Check availability, counts, and freshness
-mdgraph status --freshness --path /your/project
-
-# Search and context-pack from the CLI
-mdgraph search --path /your/project "authentication timeout"
-mdgraph context --path /your/project "why does RedisTimeoutError affect login"
-mdgraph context --packing mmr --debug --path /your/project "why does RedisTimeoutError affect login"
-
-# Resolve one node or trace a graph path
-mdgraph node --path /your/project "AuthService"
-mdgraph trace --path /your/project "AuthService" "RedisTimeoutError"
-
-# Documentation health checks
-mdgraph doctor --path /your/project
-mdgraph doctor --since origin/main --fail-on warn --json --path /your/project
-
-# Experimental structured governance query
-mdgraph query --path /your/project 'type:adr AND status:accepted ORDER BY updated DESC'
-
-# Experimental provider-gated related-document layer
-mdgraph relationships derive --dry-run --json --path /your/project
-mdgraph relationships derive --threshold 0.86 --json --path /your/project
-
-# Experimental user-maintained Wiki workflow
-mdgraph wiki plan --out .mdgraph/wiki-plan.json --path /your/project
-mdgraph wiki brief architecture --plan .mdgraph/wiki-plan.json --json --path /your/project
-mdgraph wiki status wiki --plan .mdgraph/wiki-plan.json --json --path /your/project
-mdgraph wiki verify wiki --plan .mdgraph/wiki-plan.json --json --path /your/project
-
-# Agent-friendly workflow guide
-mdgraph usage --path /your/project
+```text
+Check this project's index with mdgraph_status. Then use mdgraph_context
+for [describe an actual task in this project]. Cite the document paths
+and sections supporting your answer.
 ```
 
-Use `mdgraph help` or `mdgraph help <command>` for the full CLI reference.
+Replace the bracketed task. Confirm that the agent makes those tool calls and receives results from your project. To keep this workflow in project instructions or rules, use the [shared instruction template](./agent-pack/mdgraph-agent-instructions.md). If tools are missing or a call fails, follow [Agent Integration](./docs/EN/Agent_Integration.md#current-limits) for diagnosis.
 
-True MMR packing is opt-in. The default prioritizes known-file evidence and direct search hits, then adds graph expansion in document round-robin order. See [Retrieval and Context](./docs/EN/Retrieval_and_Context.md). Watcher polling is also explicit (`watch --poll` or `serve --mcp --watch-poll`) because it can increase I/O and CPU use; see [Operations](./docs/EN/Operations.md).
+## Advanced Features and Documentation
 
-The experimental `query` command provides a bounded, parameterized DSL for document governance without changing `search` or the five-tool MCP surface.
+The workflow above uses the default local index. Additional capabilities have separate guides:
 
-The experimental `relationships derive` command creates low-weight `RELATED_TO` edges only from a fresh, complete semantic-model index after independent-evidence and reciprocal-neighbor gates pass. It never runs automatically during indexing or watch mode. Both experimental workflows are documented in [Structured Query and Relationships](./docs/EN/Structured_Query_and_Relationships.md).
+| What you want to do | Guide |
+|---|---|
+| Understand retrieval, CJK matching, optional Ollama embeddings, or MMR context packing | [Retrieval and Context](./docs/EN/Retrieval_and_Context.md) |
+| Configure indexing, inspect watcher health, enable polling, or recover from failures | [Operations](./docs/EN/Operations.md) |
+| Inspect broken links, source references, and documentation health with `doctor` | [Doctor Output](./docs/EN/Output_Contracts.md#doctor---json) |
+| Run structured governance queries or derive semantic related-document edges (experimental) | [Structured Query and Relationships](./docs/EN/Structured_Query_and_Relationships.md) |
+| Inspect Knowledge Cards or plan and maintain a Wiki (experimental) | [Knowledge Cards and Wiki Workflow](./docs/EN/Knowledge_Cards_and_Wiki_Workflow.md) |
+| Integrate with CLI/MCP JSON output | [Output Contracts](./docs/EN/Output_Contracts.md) |
+| Understand the pipeline, modules, and graph records | [Architecture](./docs/EN/Architecture.md) |
 
-The experimental `wiki` group deterministically plans pages, prepares bounded evidence briefs, reports update impact, and verifies maintenance fields, sources, and relative links. MDGraph does not generate or overwrite Wiki prose; use the host-agent workflow in [Knowledge Cards and Wiki Workflow](./docs/EN/Knowledge_Cards_and_Wiki_Workflow.md).
+Start at the [documentation index](./docs/EN/README.md) for the full guide map. Use `mdgraph help`, `mdgraph help <command>`, or `mdgraph usage` for command and workflow guidance. Reusable MCP configuration and prompts are in [agent-pack](./agent-pack/README.md).
 
-To preserve a Wiki plan's authored pages while refreshing its evidence, use `mdgraph wiki plan --from <plan> --out <next-plan> --path <project>`. Add `--wiki-dir wiki` when migrating a v1 plan. New plans use v2; review suggestions before adopting them. `current` describes dependency consistency, and `wiki verify` does not evaluate prose correctness.
+## Verification and Compatibility
 
----
+Repository fixtures cover retrieval across decisions, designs, APIs, runbooks, incidents, source references, superseded documents, and CJK text. These checks verify recorded retrieval and interface behavior; they do not establish real-agent productivity gains. See [Evaluation Questions](./docs/EN/Evaluation_Questions.md) for the method and evidence limits.
 
-## Optional Ollama Embeddings
+[Public Contracts](./docs/EN/Public_Contracts.md) documents stable and experimental interfaces, including the [1.0 compatibility baseline](./docs/EN/Public_Contracts_1.0.md). Maintainers use the [Release Checklist](./docs/EN/Release_Checklist.md) for release validation.
 
-Real semantic retrieval is opt-in; the deterministic FTS5/entity/graph pipeline remains the default. Start Ollama locally and install an embedding model:
+## Development and Community
 
-```bash
-ollama pull nomic-embed-text
-```
-
-Configure `.mdgraph/config.json` (the other config sections may remain unchanged):
-
-```json
-{
-  "embedding": {
-    "enabled": true,
-    "provider": "ollama",
-    "model": "nomic-embed-text",
-    "dimensions": 768,
-    "endpoint": "http://127.0.0.1:11434",
-    "timeoutMs": 30000,
-    "batchSize": 16
-  }
-}
-```
-
-```bash
-mdgraph index --full --semantic --path /your/project
-mdgraph semantic status --path /your/project
-mdgraph search --semantic --path /your/project "authentication login"
-```
-
-Query-time provider failures fall back to FTS5/entity/graph results and emit a diagnostic. Explicit semantic indexing fails before replacing the existing graph, so it cannot commit partial vector coverage. `local-hash` remains available for compatibility but is a lexical feature hash, not a language-model embedding.
-
----
-
-## Why Teams Can Trust It
-
-- **Local by default.** Markdown, chunks, vectors, and SQLite artifacts stay in the project environment.
-- **Explainable by design.** Results retain matching reasons, entities, edge provenance, confidence, paths, and budget information where relevant.
-- **Deterministic at the core.** The same Markdown produces stable graph records without requiring an LLM.
-- **Fresh during active work.** Hash-based incremental indexing updates changed documents; MCP watch mode keeps later queries current.
-- **Honest about risk.** `doctor` surfaces dead links, stale source refs, missing definitions, content risks, storage health, and stale indexes.
-
----
-
-## Documentation Map
-
-- `docs/EN/README.md` — task-oriented documentation index.
-- `docs/EN/Architecture.md` — pipeline, module boundaries, data flow, tradeoffs.
-- `docs/EN/Agent_Integration.md` — MCP setup, shared agent instructions, host notes.
-- `docs/EN/Retrieval_and_Context.md` — search channels, embedding providers, entity extraction, CJK behavior, and context packing.
-- `docs/EN/Structured_Query_and_Relationships.md` — structured governance DSL and explicit derived relationships.
-- `docs/EN/Operations.md` — index freshness, watcher health, polling, and provider recovery.
-- `docs/EN/Public_Contracts.md` — stable public surfaces, compatibility policy, release gates.
-- `docs/EN/Public_Contracts_1.0.md` — 1.0 contract-freeze appendix with the frozen CLI, config, MCP, JSON, and schema inventory for the current `1.0.0` baseline.
-- `docs/EN/Output_Contracts.md` — JSON output shapes for CLI and MCP consumers.
-- `docs/EN/Evaluation_Questions.md` — retrieval/evaluation prompts.
-- `docs/EN/Release_Checklist.md` — release validation checklist.
-- `agent-pack/` — reusable MCP config, instructions, and prompt templates.
-
----
-
-## Community
-
-- Found a bug or have a focused feature idea? [Open an issue](https://github.com/daoGEE/mdgraph/issues/new/choose).
-- Want to improve MDGraph? Read [CONTRIBUTING.md](./CONTRIBUTING.md).
-- Found a security issue? Follow [SECURITY.md](./SECURITY.md) instead of posting sensitive details publicly.
-- If MDGraph helps your team, star the repository and share the workflow that worked for you. Real examples are the most useful signal for the roadmap.
-
----
-
-## Requirements
-
-- Node.js `>=22.5.0` with an FTS5-enabled `node:sqlite` build. Node 22.23.2 and 26.5.0 are verified; the version number alone does not guarantee FTS5. Use a current Node 22 or newer release.
-- SQLite support from Node's built-in `node:sqlite`
-- Markdown files in a local project directory
-
-`node:sqlite` may print an experimental warning on current Node versions. Treat it as informational when commands exit successfully.
-
----
-
-## Development
+From a source checkout:
 
 ```bash
 npm install
+npm run docs:check
 npm run typecheck
 npm test
 npm run build
 ```
 
-Useful smoke checks:
-
-```bash
-npm run smoke:cli
-npm run smoke:eval
-npm run smoke:pack
-npm run task:public-check
-```
-
----
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) for development and smoke checks. Report bugs or focused feature requests through [GitHub Issues](https://github.com/daoGEE/mdgraph/issues/new/choose), and follow [SECURITY.md](./SECURITY.md) for security reports. Examples of workflows that worked in your project are welcome.
 
 ## License
 
-MIT
+[MIT](./LICENSE)

@@ -21,7 +21,7 @@
   "search": {
     "defaultLimit": 8,
     "maxDepth": 2,
-    "maxContextChars": 28000,
+    "maxContextChars": 12000,
     "highFrequencyEntityThreshold": 50
   },
   "entities": {
