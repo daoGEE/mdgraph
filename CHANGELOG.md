@@ -4,6 +4,10 @@ All notable changes to MDGraph are documented here. MDGraph follows semantic ver
 
 ## Unreleased
 
+## 1.2.2 - 2026-12-05
+
+- Add official MCP Registry metadata for installing the local stdio server with a user-selected project directory.
+
 ## 1.2.1 - 2026-10-13
 
 ### Fixed

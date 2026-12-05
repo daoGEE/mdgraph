@@ -1,6 +1,7 @@
 {
   "name": "@daogee/mdgraph",
-  "version": "1.2.1",
+  "mcpName": "io.github.daoGEE/mdgraph",
+  "version": "1.2.2",
   "description": "Local-first Markdown document graph for AI coding workflows.",
   "type": "module",
   "license": "MIT",
