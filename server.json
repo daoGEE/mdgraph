@@ -2,12 +2,12 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.daoGEE/mdgraph",
   "title": "MDGraph",
-  "description": "Search local Markdown and trace project decisions, sections, and source references with evidence.",
+  "description": "Helps AI coding assistants find answers in project Markdown docs and show the exact file and lines.",
   "repository": {
     "url": "https://github.com/daoGEE/mdgraph",
     "source": "github"
   },
-  "version": "1.2.2",
+  "version": "1.2.3",
   "packages": [
     {
       "registryType": "npm",
