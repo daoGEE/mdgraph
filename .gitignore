@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/docs/tasks/*/
 # MDGraph local artifacts
 !.mdgraph/
 .mdgraph/*

@@ -87,7 +87,7 @@ git diff --check
 - 确认 package 包含 `dist`、agent pack、两份 README、`CHANGELOG.md`、`LICENSE` 和显式 allowlist 中的中英文指南。
 - 确认 package 不包含编号实施阶段文档、内部实施 ADR、`docs/tasks/`、`.mdgraph/`、本地数据库、`.DS_Store`、临时输出或外部工作区内容。
 - 发布前在干净的临时 prefix 中全局安装打包 tarball，并验证 `mdgraph --version`、`init` 和一个代表性查询。
-- 运行 `npm run smoke:pack`；它会验证 runtime/type consumer，并拒绝 tarball 中的实施阶段文档。 该 smoke 将打包文件复制到临时 consumer，并链接已有 runtime dependencies；上面的干净 prefix tarball 安装应另行记录。
+- 运行 `npm run smoke:pack`；它会验证 runtime/type consumer，并拒绝 tarball 中的实施阶段文档。 该检查将实际生成的 tarball 解压到临时目录，并链接本机已安装的运行时依赖；上面的干净 prefix tarball 安装应另行记录。
 
 ## Release notes 文案
 

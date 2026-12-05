@@ -87,7 +87,7 @@ Expected results:
 - Confirm the package includes `dist`, the agent pack, both README files, `CHANGELOG.md`, `LICENSE`, and the explicitly allowlisted English/Chinese guides.
 - Confirm the package does not contain numbered implementation-stage docs, internal implementation ADRs, `docs/tasks/`, `.mdgraph/`, local databases, `.DS_Store`, temporary output, or external workspace content.
 - Install the packed tarball globally under a clean temporary prefix and verify `mdgraph --version`, `init`, and one representative query before publishing.
-- Run `npm run smoke:pack`; it verifies runtime/type consumption and rejects implementation-stage documentation in the tarball. This smoke copies packed files into a temporary consumer and links existing runtime dependencies; record the clean-prefix tarball installation above separately.
+- Run `npm run smoke:pack`; it verifies runtime/type consumption and rejects implementation-stage documentation in the tarball. This smoke extracts the generated tarball into a temporary consumer and links existing runtime dependencies; record the clean-prefix tarball installation above separately.
 
 ## Note text
 

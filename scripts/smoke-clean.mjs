@@ -12,7 +12,7 @@ try {
     .filter(Boolean);
 
   for (const relativePath of tracked) {
-    if (relativePath === "dist" || relativePath.startsWith("dist/") || relativePath === ".mdgraph" || relativePath.startsWith(".mdgraph/")) {
+    if (relativePath === "dist" || relativePath.startsWith("dist/") || (relativePath.startsWith(".mdgraph/") && relativePath !== ".mdgraph/config.json")) {
       continue;
     }
     const source = path.join(repoRoot, relativePath);

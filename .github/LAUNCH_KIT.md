@@ -40,7 +40,7 @@ Suggested topics:
 
 Also verify manually:
 
-- The `v1.0.0` release is marked as the latest release and has concise release notes.
+- The current stable release is marked as the latest release and has concise release notes.
 - Issues and private vulnerability reporting are enabled.
 - The social preview image is readable at small sizes and communicates “Markdown → Graph → Agent Context”.
 - The repository website field points to the most useful demo or documentation page if one becomes available.

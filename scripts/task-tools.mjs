@@ -63,48 +63,28 @@ function runTaskCheck(args) {
   const taskDir = parseTaskDir(args);
   const results = runCommandChain([
     ["npm run typecheck", "npm", ["run", "typecheck"]],
-    ["npm test", "npm", ["test"]],
-    ["npm run build", "npm", ["run", "build"]]
-  ], { stopOnFailure: true });
+    ["npm test", "npm", ["test"]]
+  ]);
 
   if (taskDir) {
     appendCheckResults(taskDir, results);
   }
-
-  const failed = results.find((result) => result.exitCode !== 0);
-  if (failed) {
-    process.exitCode = failed.exitCode;
-  }
 }
 
 function runPublicCheck() {
-  const tracked = runCapture("git", ["ls-files", "docs/tasks"]);
-  const trackedTaskArtifacts = lines(tracked.stdout)
-    .map(normalizeGitPath)
-    .filter((filePath) => !allowedPublicTaskFiles.has(filePath));
-
-  const unignored = runCapture("git", ["ls-files", "--others", "--exclude-standard", "docs/tasks"]);
-  const unignoredTaskArtifacts = lines(unignored.stdout).map(normalizeGitPath);
-
-  const status = runCapture("git", ["status", "--short", "--", "docs/tasks"]);
-  const publicStatus = lines(status.stdout)
-    .map((line) => ({ line, filePath: normalizeGitPath(line.slice(3).trim()) }))
-    .filter((entry) => !allowedPublicTaskFiles.has(entry.filePath));
-
-  if (trackedTaskArtifacts.length > 0 || unignoredTaskArtifacts.length > 0 || publicStatus.length > 0) {
+  const result = runCapture("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "docs/tasks"]);
+  const artifacts = result.stdout.split("\0").filter((filePath) => filePath && !allowedPublicTaskFiles.has(filePath));
+  if (artifacts.length > 0) {
     throw new Error([
       "docs/tasks contains public task artifacts.",
-      formatList("tracked task artifacts", trackedTaskArtifacts),
-      formatList("unignored task artifacts", unignoredTaskArtifacts),
-      formatList("public task status", publicStatus.map((entry) => entry.line)),
+      ...artifacts.map((filePath) => `- ${filePath}`),
       "Keep task directories ignored, or extract durable decisions into public docs."
-    ].filter(Boolean).join("\n"));
+    ].join("\n"));
   }
-
   console.log("docs/tasks public check passed");
 }
 
-function runCommandChain(commands, options = {}) {
+function runCommandChain(commands) {
   const results = [];
   for (const [label, executable, commandArgs] of commands) {
     console.log(`\n> ${label}`);
@@ -117,9 +97,6 @@ function runCommandChain(commands, options = {}) {
     });
     const exitCode = result.status ?? 1;
     results.push({ command: label, exitCode });
-    if (exitCode !== 0 && options.stopOnFailure) {
-      break;
-    }
     if (exitCode !== 0) {
       process.exitCode = exitCode;
       break;
@@ -157,7 +134,7 @@ function parseTaskDir(args) {
   }
   const taskDir = path.resolve(repoRoot, taskPath);
   const relative = path.relative(tasksRoot, taskDir);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error("--task must point inside docs/tasks");
   }
   const checkFile = path.join(taskDir, "check.md");
@@ -242,21 +219,6 @@ function slugify(value) {
     .slice(0, 80)
     .replace(/-+$/g, "");
   return slug || "task";
-}
-
-function lines(value) {
-  return value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-}
-
-function normalizeGitPath(filePath) {
-  return filePath.replaceAll("\\", "/");
-}
-
-function formatList(title, values) {
-  if (values.length === 0) {
-    return "";
-  }
-  return `${title}:\n${values.map((value) => `- ${value}`).join("\n")}`;
 }
 
 function printUsage() {

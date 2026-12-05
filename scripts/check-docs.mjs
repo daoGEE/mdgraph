@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkGfm from "remark-gfm";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const markdownFiles = [
@@ -12,17 +15,17 @@ const markdownFiles = [
   ...listMarkdownFiles(".github"),
   ...listMarkdownFiles("agent-pack"),
   ...listMarkdownFiles("docs/EN"),
-  ...listMarkdownFiles("docs/ZH")
+  ...listMarkdownFiles("docs/ZH"),
+  ...listMarkdownFiles("wiki")
 ].sort();
-const headingsByFile = new Map();
+const parser = unified().use(remarkParse).use(remarkGfm);
+const documents = new Map();
 const errors = [];
 
 for (const relativeFile of markdownFiles) {
   const absoluteFile = path.join(repoRoot, relativeFile);
-  const markdown = fs.readFileSync(absoluteFile, "utf8");
-  for (const match of markdown.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/gu)) {
-    const rawTarget = match[1].trim().replace(/^<|>$/gu, "");
-    if (/^(?:https?:|mailto:)/iu.test(rawTarget)) {
+  for (const rawTarget of readMarkdown(absoluteFile).targets) {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(rawTarget)) {
       continue;
     }
 
@@ -50,7 +53,7 @@ for (const relativeFile of markdownFiles) {
     }
 
     if (decodedAnchor && path.extname(targetFile).toLowerCase() === ".md") {
-      const headings = getHeadingSlugs(targetFile);
+      const { headings } = readMarkdown(targetFile);
       if (!headings.has(decodedAnchor)) {
         errors.push(`${relativeFile}: missing Markdown heading #${decodedAnchor} in ${path.relative(repoRoot, targetFile)}`);
       }
@@ -80,37 +83,40 @@ function listMarkdownFiles(relativeDirectory) {
 
 function isInsideRepository(targetPath) {
   const relativePath = path.relative(repoRoot, targetPath);
-  return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
+  return relativePath === "" || (relativePath !== ".." && !relativePath.startsWith(`..${path.sep}`) && !path.isAbsolute(relativePath));
 }
 
-function getHeadingSlugs(absoluteFile) {
-  const cached = headingsByFile.get(absoluteFile);
-  if (cached) {
-    return cached;
-  }
-
-  const slugs = new Set();
-  const counts = new Map();
-  const markdown = fs.readFileSync(absoluteFile, "utf8");
-  for (const line of markdown.split(/\r?\n/gu)) {
-    const match = /^(?: {0,3})#{1,6}\s+(.+?)\s*#*\s*$/u.exec(line);
-    if (!match) {
-      continue;
+function readMarkdown(absoluteFile) {
+  if (documents.has(absoluteFile)) return documents.get(absoluteFile);
+  const tree = parser.parse(fs.readFileSync(absoluteFile, "utf8"));
+  const headings = new Set();
+  const targets = [];
+  function collect(node) {
+    if (node.type === "heading") {
+      const base = githubHeadingSlug(headingText(node));
+      let slug = base;
+      for (let suffix = 1; headings.has(slug); suffix++) slug = `${base}-${suffix}`;
+      headings.add(slug);
     }
-    const base = githubHeadingSlug(match[1]);
-    const count = counts.get(base) ?? 0;
-    counts.set(base, count + 1);
-    slugs.add(count === 0 ? base : `${base}-${count}`);
+    if (node.type === "link" || node.type === "image" || node.type === "definition") {
+      targets.push(node.url);
+    }
+    node.children?.forEach(collect);
   }
-  headingsByFile.set(absoluteFile, slugs);
-  return slugs;
+  collect(tree);
+  const document = { headings, targets };
+  documents.set(absoluteFile, document);
+  return document;
+}
+
+function headingText(node) {
+  if (node.type === "html") return "";
+  return node.value ?? node.alt ?? node.children?.map(headingText).join("") ?? "";
 }
 
 function githubHeadingSlug(heading) {
   return heading
     .toLowerCase()
-    .replace(/<[^>]*>/gu, "")
-    .replace(/[`*_~]/gu, "")
     .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
     .trim()
     .replace(/\s+/gu, "-");

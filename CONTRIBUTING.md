@@ -34,7 +34,7 @@ Keep changes focused and preserve the pipeline boundaries described in [Architec
 - Run `npm run typecheck` and the relevant tests. For broad or public changes, also run `npm test`, `npm run build`, and the appropriate smoke checks.
 - Run `npm run task:public-check` before publishing a branch.
 
-The repository's [AGENTS.md](./AGENTS.md) contains the complete development and verification rules.
+The repository's [AGENTS.md](https://github.com/daoGEE/mdgraph/blob/main/AGENTS.md) contains the complete development and verification rules.
 
 ## Good First Contributions
 

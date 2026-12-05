@@ -22,7 +22,8 @@ try {
 
   const packedFiles = new Set(packInfo.files.map((file) => normalizePackPath(file.path)));
   const packageRoot = path.join(installDir, "node_modules", ...packageJson.name.split("/"));
-  copyPackedFiles(packInfo.files, packageRoot);
+  fs.mkdirSync(packageRoot, { recursive: true });
+  run("tar", ["-xzf", tarballPath, "--strip-components=1", "-C", packageRoot], { cwd: installDir });
   linkRuntimeDependencies(installDir);
 
   const packedPackageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"));
@@ -149,19 +150,6 @@ function parsePackInfo(stdout) {
     throw new Error(`npm pack returned unexpected JSON. stdout:\n${stdout}`);
   }
   return value[0];
-}
-
-function copyPackedFiles(files, packageRoot) {
-  for (const file of files) {
-    const relativePath = normalizePackPath(file.path);
-    const sourcePath = path.join(repoRoot, relativePath);
-    const targetPath = path.join(packageRoot, relativePath);
-    if (!fs.existsSync(sourcePath)) {
-      throw new Error(`Packed file is missing from workspace: ${relativePath}`);
-    }
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fs.copyFileSync(sourcePath, targetPath);
-  }
 }
 
 function linkRuntimeDependencies(installDir) {
