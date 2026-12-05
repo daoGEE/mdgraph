@@ -7,7 +7,7 @@ import { openExistingDatabase } from "../src/db/connection.js";
 import { GraphRepository } from "../src/db/repositories.js";
 import { indexProject } from "../src/indexer.js";
 import { buildWikiPageBrief, buildWikiPlan, formatWikiPageBrief, sourceRefFingerprint, type WikiPlan } from "../src/wiki/wiki-plan.js";
-import { buildWikiStatus, formatWikiStatus } from "../src/wiki/wiki-status.js";
+import { buildWikiStatus, formatWikiStatus, verifyWiki } from "../src/wiki/wiki-status.js";
 
 const tempDirs: string[] = [];
 
@@ -16,6 +16,60 @@ afterEach(() => {
 });
 
 describe("Wiki evidence", () => {
+  it("hashes files behind in-project links and identifies links outside the project", () => {
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-wiki-source-links-"));
+    tempDirs.push(parent);
+    const root = path.join(parent, "project");
+    const inside = path.join(root, "src");
+    const outside = path.join(parent, "external");
+    fs.mkdirSync(inside, { recursive: true });
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(inside, "core.ts"), "export const inside = true;\n");
+    fs.writeFileSync(path.join(outside, "core.ts"), "export const outside = true;\n");
+    fs.symlinkSync(inside, path.join(root, "local"), "junction");
+    fs.symlinkSync(outside, path.join(root, "remote"), "junction");
+
+    const fingerprint = sourceRefFingerprint(root, "src/core.ts");
+    expect(fingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(sourceRefFingerprint(root, "local/core.ts")).toBe(fingerprint);
+    expect(sourceRefFingerprint(root, "remote/core.ts")).toBe("unsafe-symlink");
+  });
+
+  it("keeps Wiki verification inside its directory when a parent is a link", async () => {
+    const root = createFixture();
+    const wikiDir = path.join(root, "wiki");
+    const external = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-wiki-external-"));
+    tempDirs.push(external);
+    await indexProject(root);
+    const repository = new GraphRepository(openExistingDatabase(root));
+    try {
+      const plan = buildWikiPlan(root, repository);
+      writePlannedWiki(wikiDir, plan, repository);
+      expect(verifyWiki(root, repository, wikiDir, plan).valid).toBe(true);
+
+      const architecture = plan.pages.find((page) => page.id === "architecture")!;
+      const overview = plan.pages.find((page) => page.id === "project-overview")!;
+      fs.renameSync(path.join(wikiDir, architecture.path), path.join(external, architecture.path));
+      fs.symlinkSync(external, path.join(wikiDir, "elsewhere"), "junction");
+      architecture.path = `elsewhere/${architecture.path}`;
+      fs.appendFileSync(path.join(wikiDir, overview.path), `\n[Architecture](${architecture.path}#architecture)\n`);
+
+      const result = verifyWiki(root, repository, wikiDir, plan);
+      expect(result.errors).toContainEqual(expect.objectContaining({
+        code: "wiki.page_needs_update",
+        pageId: "architecture",
+        message: expect.stringContaining("escapes the Wiki directory")
+      }));
+      expect(result.errors).toContainEqual(expect.objectContaining({
+        code: "wiki.link_unresolved",
+        pageId: "project-overview",
+        evidence: `${architecture.path}#architecture`
+      }));
+    } finally {
+      repository.close();
+    }
+  });
+
   it("keeps an unreadable source reference as evidence instead of failing the brief", async () => {
     const root = createFixture();
     await indexProject(root, { full: true });

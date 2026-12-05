@@ -128,7 +128,7 @@ export function buildWikiStatus(
   const pageStatuses = plan.pages.map((page) => {
     const evidence = assessWikiDependencies(projectRoot, repository, page, indexFreshness, plan.wikiDir ?? normalizePath(path.relative(projectRoot, resolvedWikiDir)));
     return {
-      ...statusForPlannedPage(projectRoot, repository, resolvedWikiDir, page, documentsById, planCommand, evidence),
+      ...statusForPlannedPage(resolvedWikiDir, page, documentsById, planCommand, evidence),
       changes: evidence.changes,
       selectionChanges: wikiSelectionChanges(resolvedWikiDir, page, documentsById),
       evidenceState: evidence.state
@@ -221,8 +221,7 @@ export function verifyWiki(
 
   const indexedPaths = new Set(repository.allDocuments().map((document) => document.path));
   for (const page of plan.pages) {
-    const absolutePath = path.resolve(resolvedWikiDir, page.path);
-    if (!fs.existsSync(absolutePath) || !fs.lstatSync(absolutePath).isFile()) {
+    if (inspectWikiPath(resolvedWikiDir, page.path).state !== "file") {
       continue;
     }
     const pageFile = readWikiPageFile(resolvedWikiDir, page.path);
@@ -301,8 +300,7 @@ export function formatWikiVerification(verification: WikiVerification): string {
 }
 
 function wikiSelectionChanges(wikiDir: string, page: WikiPlanPage, documents: Map<string, { path: string }>): NonNullable<WikiPageStatus["selectionChanges"]> {
-  const absolutePath = path.resolve(wikiDir, page.path);
-  if (!fs.existsSync(absolutePath) || !fs.lstatSync(absolutePath).isFile()) return [];
+  if (inspectWikiPath(wikiDir, page.path).state !== "file") return [];
   const file = readWikiPageFile(wikiDir, page.path);
   const expectedDocs = page.documentIds.flatMap((id) => documents.get(id) ? [documents.get(id)!.path] : []);
   return (["source_docs", "source_refs"] as const).flatMap((field) => {
@@ -316,23 +314,20 @@ function wikiSelectionChanges(wikiDir: string, page: WikiPlanPage, documents: Ma
 }
 
 function statusForPlannedPage(
-  projectRoot: string,
-  repository: GraphRepository,
   wikiDir: string,
   page: WikiPlanPage,
   documentsById: Map<string, { path: string }>,
   planCommand: string,
   evidence: WikiDependencyAssessment
 ): WikiPageStatus {
-  const absolutePath = path.resolve(wikiDir, page.path);
-  if (!isPathInsideOrEqual(wikiDir, absolutePath)) {
-    return pageProblem(page, "needs_update", "The planned page path escapes the Wiki directory.", planCommand);
+  const file = inspectWikiPath(wikiDir, page.path);
+  if (file.state === "outside") {
+    return pageProblem(page, "needs_update", "The planned page path escapes the Wiki directory.", `Restore ${page.path} within the Wiki directory or update the planned path.`);
   }
-  if (!fs.existsSync(absolutePath)) {
+  if (file.state === "missing") {
     return pageProblem(page, "missing", "The plan requires this page, but the file does not exist.", `Create ${page.path} from mdgraph wiki brief ${page.id} and preserve its maintenance front matter.`);
   }
-  const stat = fs.lstatSync(absolutePath);
-  if (!stat.isFile() || stat.isSymbolicLink()) {
+  if (file.state === "other") {
     return pageProblem(page, "needs_update", "The planned page must be a regular Markdown file, not a directory or symbolic link.", `Replace ${page.path} with a regular Markdown file after preserving any user content.`);
   }
   const pageFile = readWikiPageFile(wikiDir, page.path);
@@ -379,10 +374,11 @@ function readWikiPageFile(wikiDir: string, pagePath: string): WikiPageFile {
   if (!safePath) {
     throw new WikiPlanError("wiki.page_path", `Unsafe Wiki page path: ${pagePath}`, "Regenerate the Wiki plan.");
   }
-  const absolutePath = path.resolve(wikiDir, safePath);
-  if (!isPathInsideOrEqual(wikiDir, absolutePath)) {
-    throw new WikiPlanError("wiki.page_path", `Wiki page path escapes the Wiki directory: ${pagePath}`, "Regenerate the Wiki plan.");
+  const file = inspectWikiPath(wikiDir, safePath);
+  if (file.state !== "file") {
+    throw new WikiPlanError("wiki.page_path", `Wiki page is unavailable within the Wiki directory: ${pagePath}`, "Restore the page within the Wiki directory.");
   }
+  const absolutePath = file.absolutePath;
   const size = fs.statSync(absolutePath).size;
   if (size > MAX_WIKI_PAGE_BYTES) {
     return {
@@ -442,9 +438,13 @@ function verifySourceRefs(
 }
 
 function verifyRelativeLinks(wikiDir: string, page: WikiPlanPage, errors: WikiVerificationIssue[]): void {
+  let realWikiDir: string;
   let parsed;
   try {
-    parsed = parseMarkdownDocument(wikiDir, path.resolve(wikiDir, page.path));
+    const file = inspectWikiPath(wikiDir, page.path);
+    if (file.state !== "file") return;
+    realWikiDir = fs.realpathSync(wikiDir);
+    parsed = parseMarkdownDocument(realWikiDir, file.absolutePath);
   } catch (error) {
     errors.push(issue("wiki.page_parse", `Cannot parse ${page.path}: ${error instanceof Error ? error.message : String(error)}`, `Repair Markdown in ${page.path}.`, page.id, page.path));
     return;
@@ -460,7 +460,7 @@ function verifyRelativeLinks(wikiDir: string, page: WikiPlanPage, errors: WikiVe
     }
     if (result.anchor && result.target.toLowerCase().endsWith(".md")) {
       try {
-        const target = parseMarkdownDocument(wikiDir, path.resolve(wikiDir, result.target));
+        const target = parseMarkdownDocument(realWikiDir, result.absolutePath);
         const anchors = new Set(target.sections.map((section) => section.anchor));
         if (!anchors.has(slugifyHeading(result.anchor))) {
           errors.push(issue("wiki.link_anchor", `Missing anchor #${result.anchor} in ${result.target}.`, `Correct the anchor referenced from ${page.path}:${link.line}.`, page.id, page.path, link.url));
@@ -476,7 +476,7 @@ function resolveWikiLink(
   wikiDir: string,
   fromPath: string,
   rawUrl: string
-): { state: "external" } | { state: "invalid" } | { state: "resolved"; target: string; anchor?: string } {
+): { state: "external" } | { state: "invalid" } | { state: "resolved"; target: string; absolutePath: string; anchor?: string } {
   if (/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) || rawUrl.startsWith("//")) {
     return { state: "external" };
   }
@@ -498,11 +498,27 @@ function resolveWikiLink(
     return { state: "invalid" };
   }
   const candidates = linkTargetCandidates(wikiDir, safe);
-  const target = candidates.find((candidate) => {
-    const absolute = path.resolve(wikiDir, candidate);
-    return isPathInsideOrEqual(wikiDir, absolute) && fs.existsSync(absolute) && fs.lstatSync(absolute).isFile();
-  });
-  return target ? { state: "resolved", target, anchor: rawAnchor || undefined } : { state: "invalid" };
+  for (const candidate of candidates) {
+    const file = inspectWikiPath(wikiDir, candidate);
+    if (file.state === "file") {
+      return { state: "resolved", target: candidate, absolutePath: file.absolutePath, anchor: rawAnchor || undefined };
+    }
+  }
+  return { state: "invalid" };
+}
+
+function inspectWikiPath(
+  wikiDir: string,
+  relativePath: string
+): { state: "file"; absolutePath: string } | { state: "missing" | "other" | "outside" } {
+  const absolute = resolveInsideRoot(wikiDir, relativePath);
+  if (!absolute) return { state: "outside" };
+  if (!fs.existsSync(absolute)) return { state: "missing" };
+  if (!fs.lstatSync(absolute).isFile()) return { state: "other" };
+  const realPath = fs.realpathSync(absolute);
+  return isPathInsideOrEqual(fs.realpathSync(wikiDir), realPath)
+    ? { state: "file", absolutePath: realPath }
+    : { state: "outside" };
 }
 
 function linkTargetCandidates(wikiDir: string, target: string): string[] {

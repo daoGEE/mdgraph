@@ -103,19 +103,19 @@ export function sourceRefFingerprint(projectRoot: string, sourceRef: string): st
   if (!normalized) return "unsafe";
   try {
     const resolved = resolveInsideRoot(projectRoot, normalized);
-    if (!resolved || !fs.existsSync(resolved)) return "missing";
-    const stat = fs.lstatSync(resolved);
-    if (stat.isSymbolicLink()) {
-      let realPath: string;
-      try {
-        realPath = fs.realpathSync(resolved);
-      } catch {
-        return "broken-symlink";
-      }
-      if (!isPathInsideOrEqual(projectRoot, realPath)) return "unsafe-symlink";
+    if (!resolved) return "unsafe";
+    const entry = fs.lstatSync(resolved, { throwIfNoEntry: false });
+    if (!entry) return "missing";
+    let realPath: string;
+    try {
+      realPath = fs.realpathSync(resolved);
+    } catch (error) {
+      if (entry.isSymbolicLink() && (error as NodeJS.ErrnoException).code === "ENOENT") return "broken-symlink";
+      throw error;
     }
-    if (!stat.isFile() && !stat.isSymbolicLink()) return "not-file";
-    return hashFile(resolved);
+    if (!isPathInsideOrEqual(fs.realpathSync(projectRoot), realPath)) return "unsafe-symlink";
+    if (!fs.statSync(realPath).isFile()) return "not-file";
+    return hashFile(realPath);
   } catch {
     return "unreadable";
   }

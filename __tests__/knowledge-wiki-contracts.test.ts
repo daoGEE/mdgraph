@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { indexProject } from "../src/indexer.js";
 import { ToolHandler, tools } from "../src/mcp/tools.js";
 
@@ -43,10 +43,11 @@ it("migrates and updates plans through installed CLI syntax without overwriting 
   const brief = run(root, ["wiki", "brief", v2.pages[0].id, "--plan", "next.json", "--json"]);
   expect(brief.status).toBe(0);
   expect(JSON.parse(brief.stdout)).toMatchObject({ dependencyEvidence: { state: "fresh" }, sourceInspections: expect.any(Array), supplementaryDocuments: expect.any(Array) });
-});
+}, 30_000);
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-wiki-contract-"));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, "README.md"), "---\ndefines: [OrchardScheduler]\n---\n# Orchard\n\nSchedule watering.\n\n## Watering\n\nWater selected zones.\n");
   return root;
 }

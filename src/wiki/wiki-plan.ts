@@ -14,7 +14,7 @@ import {
 } from "../query/knowledge-card.js";
 import type { GraphDocument, MDGraphConfig, SourceRef } from "../types.js";
 import { readBoundedJsonFile } from "../utils/bounded-json.js";
-import { normalizePath, uniqueStrings } from "../utils/text.js";
+import { uniqueStrings } from "../utils/text.js";
 import {
   calculateWikiPageEvidenceHash,
   safeProjectRelativePath,
@@ -136,7 +136,7 @@ interface WikiPageSeed extends Omit<WikiPlanPage, "evidenceHash">, WikiEvidenceP
 
 export function buildWikiPlan(projectRoot: string, repository: GraphRepository, options: WikiPlanOptions = {}): WikiPlan {
   const graph = buildGraphJsonExport(projectRoot, repository);
-  const wikiDir = resolveWikiDir(projectRoot, options.wikiDir ?? options.from?.wikiDir ?? "wiki");
+  const wikiDir = resolveWikiDir(options.wikiDir ?? options.from?.wikiDir ?? "wiki");
   if (options.from?.formatVersion === 1 && !options.wikiDir) {
     throw new WikiPlanError("wiki.plan_wiki_dir", "A v1 plan does not record wikiDir.", "Pass --wiki-dir <project-relative-directory> when updating this plan.");
   }
@@ -560,7 +560,7 @@ export function wikiSourceHash(repository: GraphRepository, wikiDir = "wiki"): s
     .sort((left, right) => left.path.localeCompare(right.path) || left.id.localeCompare(right.id)));
 }
 
-function resolveWikiDir(projectRoot: string, wikiDir: string): string {
+function resolveWikiDir(wikiDir: string): string {
   const normalized = safeProjectRelativePath(wikiDir);
   if (!normalized) {
     throw new WikiPlanError("wiki.plan_wiki_dir", `Wiki directory must be project-relative: ${wikiDir}`, "Pass a safe project-relative --wiki-dir, for example wiki.");

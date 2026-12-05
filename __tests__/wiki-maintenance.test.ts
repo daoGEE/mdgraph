@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { indexProject } from "../src/indexer.js";
 import { GraphRepository } from "../src/db/repositories.js";
 import { openExistingDatabase } from "../src/db/connection.js";
@@ -64,6 +64,7 @@ it("preserves user-selected sources and provides a successful adoption path", as
 
 async function fixture(): Promise<string> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-wiki-maintenance-"));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, "docs")); fs.mkdirSync(path.join(root, "src")); fs.mkdirSync(path.join(root, "wiki"));
   fs.writeFileSync(path.join(root, "README.md"), "# Orchard\n\nSchedule watering.\n");
   fs.writeFileSync(path.join(root, "docs/Architecture.md"), "---\ntype: design\nsource_refs: [src/irrigation.ts]\n---\n# Irrigation Architecture\n\nWater zones on schedule.\n");

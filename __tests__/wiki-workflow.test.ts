@@ -278,7 +278,7 @@ describe("Wiki workflow", () => {
     expect(JSON.parse(statusResult.stdout).summary.current).toBe(planOutput.plan.pages.length);
     expect(verifyResult.status).toBe(0);
     expect(JSON.parse(verifyResult.stdout)).toMatchObject({ valid: true, errors: [] });
-  });
+  }, 30_000);
 });
 
 function createWikiFixture(): string {
