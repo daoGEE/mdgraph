@@ -42,14 +42,25 @@ interface LineRange {
 }
 
 export function parseMarkdownDocument(projectRoot: string, absolutePath: string): ParsedDocument {
+  const input = readMarkdownDocument(projectRoot, absolutePath);
+  return parseMarkdownInput(input);
+}
+
+export function readMarkdownDocument(projectRoot: string, absolutePath: string) {
   assertInsideRoot(projectRoot, absolutePath, "Markdown file path");
   const updatedAt = fs.statSync(absolutePath).mtime.toISOString();
-  const raw = fs.readFileSync(absolutePath, "utf8");
+  const bytes = fs.readFileSync(absolutePath);
+  const relativePath = relativeUnixPath(projectRoot, absolutePath);
+  return { absolutePath, relativePath, updatedAt, bytes };
+}
+
+export function parseMarkdownInput(input: ReturnType<typeof readMarkdownDocument>): ParsedDocument {
+  const { absolutePath, relativePath, updatedAt, bytes } = input;
+  const raw = bytes.toString("utf8");
   const parsed = parseFrontmatter(raw);
   const body = parsed.content;
   const frontmatter = normalizeFrontmatter(parsed.data);
   const frontmatterDiagnostics = parsed.diagnostics;
-  const relativePath = relativeUnixPath(projectRoot, absolutePath);
   const id = preferredDocumentId({ relativePath, frontmatter });
   const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as MdastNode;
   const bodyLineOffset = parsed.bodyLineOffset;

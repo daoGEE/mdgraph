@@ -3,11 +3,12 @@ import { loadConfig } from "./config/load-config.js";
 import { openDatabase } from "./db/connection.js";
 import { GraphRepository, IndexGenerationConflict, type StatusCounts } from "./db/repositories.js";
 import { buildGraphRecords } from "./extraction/graph-builder.js";
-import { parseMarkdownDocument } from "./parser/markdown-parser.js";
+import { readMarkdownDocument } from "./parser/markdown-parser.js";
+import { ParseCache } from "./parser/parse-cache.js";
 import { scanMarkdownFiles } from "./scanner/file-scanner.js";
 import { readRetainedLinkDocuments } from "./resolution/retained-link-documents.js";
 import { embedChunks } from "./semantic/embed-chunks.js";
-import type { GraphRecordSet, MDGraphConfig } from "./types.js";
+import type { GraphRecordSet, MDGraphConfig, ParsedDocument } from "./types.js";
 import { relativePathInsideRoot } from "./utils/path-safety.js";
 
 export interface IndexResult {
@@ -50,7 +51,7 @@ async function indexProjectAttempt(projectRoot: string, options: IndexOptions): 
     preflightDb.close();
   }
   const files = await scanMarkdownFiles(projectRoot, config);
-  const { parsed, skippedFiles } = parseScannedFiles(projectRoot, files);
+  const { parsed, skippedFiles } = parseScannedFiles(projectRoot, files, options.full === true);
   const db = openDatabase(projectRoot);
   try {
     const repository = new GraphRepository(db);
@@ -167,15 +168,16 @@ function hasMatchingVectorCoverage(repository: GraphRepository, config: MDGraphC
   ));
 }
 
-function parseScannedFiles(projectRoot: string, files: string[]): {
-  parsed: ReturnType<typeof parseMarkdownDocument>[];
+function parseScannedFiles(projectRoot: string, files: string[], forceParse: boolean): {
+  parsed: ParsedDocument[];
   skippedFiles: IndexResult["skippedFiles"];
 } {
-  const parsed: ReturnType<typeof parseMarkdownDocument>[] = [];
+  const cache = new ParseCache(projectRoot, forceParse);
+  const parsed: ParsedDocument[] = [];
   const skippedFiles: IndexResult["skippedFiles"] = [];
   for (const file of files) {
     try {
-      parsed.push(parseMarkdownDocument(projectRoot, file));
+      parsed.push(cache.parse(readMarkdownDocument(projectRoot, file)));
     } catch (error) {
       skippedFiles.push({
         path: relativePathInsideRoot(projectRoot, file) ?? file,
@@ -183,6 +185,7 @@ function parseScannedFiles(projectRoot: string, files: string[]): {
       });
     }
   }
+  cache.save();
   return { parsed, skippedFiles };
 }
 

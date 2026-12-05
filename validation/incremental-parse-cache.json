@@ -1,0 +1,64 @@
+{
+  "corpus": {
+    "repository": "https://github.com/kubernetes/website",
+    "revision": "31bcbb60202f8148265e25efcbba08bf9c0596b5",
+    "path": "content/en/docs",
+    "files": 1729,
+    "markdownBytes": 16245125
+  },
+  "runtime": {
+    "node": "24.22.1",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "workload": {
+    "indexCommand": "node dist/bin/mdgraph.js index --path <corpus-copy> --json",
+    "sourceSelection": "Regular Markdown files copied into a fresh project with relative paths preserved; default indexing configuration.",
+    "editPath": "concepts/overview/_index.md",
+    "edits": [
+      "\nSmall editorial revision 0.\n",
+      "\nSmall editorial revision 1.\n",
+      "\nSmall editorial revision 2.\n"
+    ],
+    "sampling": "One initial index and three successive single-file edits per implementation. A separate CLI process runs for each index. Timings include process startup."
+  },
+  "results": {
+    "before": {
+      "fullMs": 8929,
+      "singleEditMs": [
+        7118,
+        7095,
+        7358
+      ],
+      "singleEditMedianMs": 7118,
+      "graphBytes": 83824640,
+      "parseCacheBytes": 0,
+      "skippedDocuments": 0
+    },
+    "after": {
+      "fullMs": 9973,
+      "singleEditMs": [
+        1775,
+        1724,
+        1734
+      ],
+      "singleEditMedianMs": 1734,
+      "graphBytes": 83824640,
+      "parseCacheBytes": 6600319,
+      "skippedDocuments": 0
+    }
+  },
+  "graphComparison": {
+    "tables": [
+      "documents",
+      "sections",
+      "chunks",
+      "entities",
+      "edges",
+      "source_refs"
+    ],
+    "method": "Rows ordered by id and compared by SHA-256 across all columns except updated_at, indexed_at and created_at.",
+    "equal": true,
+    "sha256": "2e1298cae829eade82bb7dc23c2f7d8c42b66f36fe8c1896647d68e1c61da08d"
+  }
+}
