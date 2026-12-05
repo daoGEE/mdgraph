@@ -14,20 +14,19 @@ interface ParsedNameStatus {
 
 export function collectDoctorScope(projectRoot: string, request: DoctorScopeRequest): DoctorScope {
   ensureGitWorktree(projectRoot);
-  ensureGitHead(projectRoot);
 
   if (request.mode === "changed") {
-    const unstaged = parseNameStatus(runGit(projectRoot, ["diff", "--name-status", "-M", "--", "."]));
-    const staged = parseNameStatus(runGit(projectRoot, ["diff", "--cached", "--name-status", "-M", "--", "."]));
-    const untrackedPaths = runGit(projectRoot, ["ls-files", "--others", "--exclude-standard"])
-      .split(/\r?\n/)
+    const unstaged = parseNameStatus(runGit(projectRoot, ["diff", "--name-status", "-z", "--relative", "-M", "--", "."]));
+    const staged = parseNameStatus(runGit(projectRoot, ["diff", "--cached", "--name-status", "-z", "--relative", "-M", "--", "."]));
+    const untrackedPaths = runGit(projectRoot, ["ls-files", "-z", "--others", "--exclude-standard", "--", "."])
+      .split("\0")
       .map(markdownPath)
       .filter((value): value is string => Boolean(value));
     return scopeFromParts("changed", undefined, mergeNameStatus(unstaged, staged), untrackedPaths);
   }
 
   const baseRef = validateBaseRef(request.baseRef);
-  const diff = parseNameStatus(runGit(projectRoot, ["diff", "--name-status", "-M", "--end-of-options", `${baseRef}...HEAD`, "--", "."]));
+  const diff = parseNameStatus(runGit(projectRoot, ["diff", "--name-status", "-z", "--relative", "-M", "--end-of-options", `${baseRef}...HEAD`, "--", "."]));
   return scopeFromParts("since", baseRef, diff, []);
 }
 
@@ -53,14 +52,11 @@ function mergeNameStatus(left: ParsedNameStatus, right: ParsedNameStatus): Parse
 
 function parseNameStatus(output: string): ParsedNameStatus {
   const result: ParsedNameStatus = { changedPaths: [], deletedPaths: [], renamedPaths: [] };
-  for (const line of output.split(/\r?\n/)) {
-    if (!line.trim()) {
-      continue;
-    }
-    const [status, firstPath, secondPath] = line.split("\t");
-    if (!status || !firstPath) {
-      continue;
-    }
+  const fields = output.split("\0");
+  for (let index = 0; index + 1 < fields.length; ) {
+    const status = fields[index++];
+    const firstPath = fields[index++];
+    const secondPath = /^[RC]/.test(status) ? fields[index++] : undefined;
     if (status.startsWith("R") && secondPath) {
       const from = markdownPath(firstPath);
       const to = markdownPath(secondPath);
@@ -72,7 +68,7 @@ function parseNameStatus(output: string): ParsedNameStatus {
       }
       continue;
     }
-    const normalized = markdownPath(firstPath);
+    const normalized = markdownPath(secondPath ?? firstPath);
     if (!normalized) {
       continue;
     }
@@ -95,10 +91,6 @@ function ensureGitWorktree(projectRoot: string): void {
   if (output !== "true") {
     throw new Error("doctor scoped checks require a Git worktree.");
   }
-}
-
-function ensureGitHead(projectRoot: string): void {
-  runGit(projectRoot, ["rev-parse", "--verify", "HEAD"]);
 }
 
 function validateBaseRef(baseRef: string): string {

@@ -4,7 +4,8 @@ import path from "node:path";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { initProjectConfig } from "../src/config/load-config.js";
 import { indexProject } from "../src/indexer.js";
 import { ToolHandler } from "../src/mcp/tools.js";
 import { MCPServer } from "../src/mcp/server.js";
@@ -13,6 +14,7 @@ import { createOllamaEmbeddingProvider } from "../src/semantic/ollama-provider.j
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-boundaries-"));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   const served = path.join(root, "served");
   const external = path.join(root, "external");
   fs.mkdirSync(served); fs.mkdirSync(external);
@@ -20,6 +22,19 @@ function fixture() {
 }
 
 describe("served project boundaries", () => {
+  it.skipIf(process.platform === "win32")("ignores symlinked Git rules during initialization, indexing and MCP queries", async () => {
+    const { served, external } = fixture();
+    const target = path.join(external, "rules");
+    fs.writeFileSync(target, "*.md\n");
+    fs.symlinkSync(target, path.join(served, ".gitignore"));
+    fs.writeFileSync(path.join(served, "doc.md"), "# Visible document\n");
+    expect(initProjectConfig(served)).toMatchObject({ gitignoreUpdated: false, gitignoreWarning: expect.stringContaining("regular .gitignore") });
+    expect(fs.readFileSync(target, "utf8")).toBe("*.md\n");
+    await indexProject(served);
+    const handler = new ToolHandler(served);
+    expect(JSON.stringify(handler.execute("mdgraph_node", { query: "doc.md" }))).toContain("Visible document");
+  });
+
   it("allows internal links and linked served roots, rejects external project and storage links through MCP", async () => {
     const { root, served, external } = fixture();
     const child = path.join(served, "child"); fs.mkdirSync(child);

@@ -1,5 +1,5 @@
 import chokidar, { type FSWatcher } from "chokidar";
-import { readFileSync, statSync, type Stats } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, statSync, type Stats } from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../config/load-config.js";
 import { openExistingDatabase } from "../db/connection.js";
@@ -7,7 +7,9 @@ import { GraphRepository } from "../db/repositories.js";
 import { contentHash } from "../utils/id.js";
 import { relativeUnixPath } from "../utils/text.js";
 import { indexProject, type IndexResult } from "../indexer.js";
-import { resolveIgnorePatterns } from "../scanner/file-scanner.js";
+import { documentExcludePatterns } from "../scanner/file-scanner.js";
+import { createGitignoreMatcher } from "../scanner/gitignore.js";
+import { isPathInsideOrEqual } from "../utils/path-safety.js";
 import { WatchHealthTracker, type WatchHealthSnapshot } from "./watch-health.js";
 
 export interface WatchProjectOptions {
@@ -27,10 +29,10 @@ export interface WatchHandle {
 export async function watchProject(projectRoot: string, options: WatchProjectOptions = {}): Promise<WatchHandle> {
   const health = new WatchHealthTracker(options.usePolling ?? false, options.onHealthChanged);
   let config: ReturnType<typeof loadConfig>;
-  let ignored: Awaited<ReturnType<typeof resolveIgnorePatterns>>;
   try {
     config = loadConfig(projectRoot);
-    ignored = await resolveIgnorePatterns(projectRoot, config);
+    // Register the config directory before indexing creates and writes its DB.
+    mkdirSync(path.join(projectRoot, ".mdgraph"), { recursive: true });
   } catch (error) {
     health.recordError(error, "startup");
     notifyError(options.onError, error);
@@ -65,6 +67,7 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
           const db = openExistingDatabase(projectRoot);
           try {
             indexedDocuments = new GraphRepository(db).documentHashes();
+            for (const file of result.skippedFiles) indexedDocuments.delete(file.path);
           } finally {
             db.close();
           }
@@ -106,6 +109,7 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
     const lower = filePath.toLowerCase();
     if (lower.endsWith(".md") || (config.index.parseMdx && lower.endsWith(".mdx"))) {
       const absolutePath = path.resolve(projectRoot, filePath);
+      if (!isPathInsideOrEqual(projectRoot, absolutePath)) return;
       const indexed = indexedDocuments.get(relativeUnixPath(projectRoot, absolutePath));
       if (event === "change" && indexed) {
         try {
@@ -120,9 +124,9 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
     }
   };
 
-  const bindWatcher = (candidate: FSWatcher): void => {
+  const bindWatcher = (candidate: FSWatcher, isControlFile: (filePath: string) => boolean): void => {
     const onFileEvent = async (event: string, filePath: string): Promise<void> => {
-      if (isWatchControlFile(projectRoot, filePath)) {
+      if (isControlFile(filePath)) {
         void reloadWatchRules();
         return;
       }
@@ -139,46 +143,58 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
     });
   };
 
-  const createWatcher = (nextConfig: typeof config, nextIgnored: typeof ignored): FSWatcher => {
-    const candidate = chokidar.watch(".", {
-      cwd: projectRoot,
-      ignored: createWatchIgnoreMatcher(projectRoot, nextIgnored, nextConfig.index.parseMdx),
+  const createWatcher = (nextConfig: typeof config) => {
+    const root = realpathSync(projectRoot);
+    const gitignore = nextConfig.index.followGitignore ? createGitignoreMatcher(root) : undefined;
+    const ancestorFiles = new Set(gitignore?.ancestorFiles);
+    const ancestorDirectories = new Set([...ancestorFiles].map((file) => path.dirname(file)));
+    const isControlFile = (filePath: string): boolean => {
+      const absolute = path.resolve(root, filePath);
+      return absolute === path.join(root, ".mdgraph", "config.json")
+        || Boolean(gitignore && (ancestorFiles.has(absolute)
+          || (path.basename(absolute) === ".gitignore" && isPathInsideOrEqual(root, absolute))));
+    };
+    const candidate = chokidar.watch([".", ...ancestorFiles], {
+      cwd: root,
+      ignored: createWatchIgnoreMatcher(root, documentExcludePatterns(nextConfig), nextConfig.index.parseMdx, isControlFile, ancestorDirectories, gitignore),
       ignoreInitial: true,
+      followSymlinks: false,
       persistent: true,
       usePolling: options.usePolling ?? false,
       awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 50 }
     });
-    bindWatcher(candidate);
-    return candidate;
+    bindWatcher(candidate, isControlFile);
+    return { candidate, gitignore };
   };
 
-  let watcher: FSWatcher;
+  let watcher: ReturnType<typeof createWatcher>;
   const reloadWatchRules = async (): Promise<void> => {
+    if (closed) return;
     if (reloadInFlight) {
       reloadQueued = true;
       return reloadInFlight;
     }
-    reloadInFlight = (async () => {
-      let replacement: FSWatcher | undefined;
+    reloadInFlight = Promise.resolve().then(async () => {
+      let replacement: typeof watcher | undefined;
       try {
         const nextConfig = loadConfig(projectRoot);
-        const nextIgnored = await resolveIgnorePatterns(projectRoot, nextConfig);
-        replacement = createWatcher(nextConfig, nextIgnored);
-        await waitForReady(replacement);
+        replacement = createWatcher(nextConfig);
+        await waitForReady(replacement.candidate);
         if (closed) {
-          await replacement.close();
+          await replacement.candidate.close();
           return;
         }
         const previous = watcher;
         // Keep the previous watch registered until this one is ready. Events in
         // the overlap simply coalesce through the existing debounce queue.
         watcher = replacement;
+        replacement = undefined;
         config = nextConfig;
-        ignored = nextIgnored;
-        await previous.close();
+        if (watcher.gitignore?.rulesChanged()) reloadQueued = true;
         scheduleIndex();
+        await previous.candidate.close();
       } catch (error) {
-        await replacement?.close();
+        await replacement?.candidate.close();
         // Invalid transient config must not drop the current watcher. A later
         // valid write will retry this path and index success restores health.
         health.recordError(error, "indexing");
@@ -190,12 +206,12 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
           void reloadWatchRules();
         }
       }
-    })();
+    });
     return reloadInFlight;
   };
 
   try {
-    watcher = createWatcher(config, ignored);
+    watcher = createWatcher(config);
   } catch (error) {
     health.recordError(error, "startup");
     notifyError(options.onError, error);
@@ -204,15 +220,16 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
   }
 
   try {
-    await waitForReady(watcher);
+    await waitForReady(watcher.candidate);
     ready = true;
     health.recordReady();
+    if (watcher.gitignore?.rulesChanged()) await reloadWatchRules();
     await runIndex();
   } catch (error) {
     closed = true;
     health.recordError(error, "startup");
     notifyError(options.onError, error);
-    await watcher.close();
+    await watcher.candidate.close();
     health.close();
     throw error;
   }
@@ -233,26 +250,32 @@ export async function watchProject(projectRoot: string, options: WatchProjectOpt
           await reloadInFlight;
         }
       } finally {
-        await watcher.close();
+        await watcher.candidate.close();
         health.close();
       }
     }
   };
 }
 
-function createWatchIgnoreMatcher(projectRoot: string, patterns: readonly string[], watchesMdx: boolean): (candidatePath: string, stats?: Stats) => boolean {
-  const root = path.resolve(projectRoot);
+function createWatchIgnoreMatcher(
+  root: string,
+  patterns: readonly string[],
+  watchesMdx: boolean,
+  isControlFile: (filePath: string) => boolean,
+  ancestorDirectories: ReadonlySet<string>,
+  gitignore: ReturnType<typeof createGitignoreMatcher> | undefined
+): (candidatePath: string, stats?: Stats) => boolean {
   return (candidatePath, stats) => {
     const absolutePath = path.isAbsolute(candidatePath) ? candidatePath : path.resolve(root, candidatePath);
     const relativePath = path.relative(root, absolutePath);
-    if (!relativePath || relativePath === ".." || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) {
-      return false;
-    }
+    if (stats?.isSymbolicLink()) return true;
+    if (!relativePath || isControlFile(absolutePath)) return false;
+    if (!isPathInsideOrEqual(root, absolutePath)) return !ancestorDirectories.has(absolutePath);
 
     const normalizedPath = relativePath.split(path.sep).join("/");
     // Keep the directory traversable so chokidar can observe config.json even
     // though normal MDGraph artifacts remain ignored below it.
-    if (normalizedPath === ".mdgraph" || isWatchControlFile(projectRoot, absolutePath)) {
+    if (normalizedPath === ".mdgraph") {
       return false;
     }
     if (patterns.some((pattern) => (
@@ -261,6 +284,7 @@ function createWatchIgnoreMatcher(projectRoot: string, patterns: readonly string
     ))) {
       return true;
     }
+    if (gitignore?.ignores(absolutePath, stats?.isDirectory())) return true;
 
     if (stats && !stats.isDirectory()) {
       return !normalizedPath.toLowerCase().endsWith(".md")
@@ -268,12 +292,6 @@ function createWatchIgnoreMatcher(projectRoot: string, patterns: readonly string
     }
     return false;
   };
-}
-
-function isWatchControlFile(projectRoot: string, candidatePath: string): boolean {
-  const absolutePath = path.isAbsolute(candidatePath) ? candidatePath : path.resolve(projectRoot, candidatePath);
-  const relativePath = path.relative(projectRoot, absolutePath).split(path.sep).join("/");
-  return relativePath === ".gitignore" || relativePath === ".mdgraph/config.json";
 }
 
 function notifyIndexed(onIndexed: WatchProjectOptions["onIndexed"], result: IndexResult): void {

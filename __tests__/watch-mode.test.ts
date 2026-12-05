@@ -124,6 +124,35 @@ describe("watch mode", () => {
       await handle.close();
     }
   }, 10000);
+
+  it("reindexes a skipped document restored to its previously indexed content", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-watch-parse-recovery-"));
+    tempDirs.push(root);
+    const target = path.join(root, "target.md");
+    const original = "# Target\n";
+    fs.writeFileSync(target, original);
+    const results: Awaited<ReturnType<typeof indexProject>>[] = [];
+    const waiters: Array<() => void> = [];
+    const handle = await watchProject(root, {
+      debounceMs: 10,
+      usePolling: true,
+      onIndexed: (result) => {
+        results.push(result);
+        for (const waiter of waiters.splice(0)) waiter();
+      }
+    });
+    try {
+      fs.writeFileSync(target, Array.from({ length: 10_001 }, (_, index) => `# Heading ${index}`).join("\n"));
+      await waitForIndexCount(results, waiters, 2);
+      expect(results[1].skipped).toBe(1);
+
+      fs.writeFileSync(target, original);
+      await waitForIndexCount(results, waiters, 3);
+      expect(results[2]).toMatchObject({ skipped: 0, unchanged: 1 });
+    } finally {
+      await handle.close();
+    }
+  }, 10000);
 });
 
 function waitForIndexCount(

@@ -80,7 +80,8 @@ program
     const configStatus = result.configCreated ? "Created" : "Already exists";
     const gitignoreStatus = result.gitignoreUpdated ? "Updated" : "Already protected";
     console.log(`${configStatus} ${result.configPath}`);
-    console.log(`${gitignoreStatus} ${result.gitignorePath}`);
+    if (result.gitignoreWarning) console.warn(result.gitignoreWarning);
+    else console.log(`${gitignoreStatus} ${result.gitignorePath}`);
     if (options.index === false) {
       console.log("Skipped initial index. Run `mdgraph index` to create the local graph.");
       return;

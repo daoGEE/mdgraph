@@ -1,13 +1,15 @@
 import fs from "node:fs/promises";
-import { readFileSync, statSync } from "node:fs";
+import { readdir, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { glob, globSync } from "tinyglobby";
 import type { MDGraphConfig } from "../types.js";
 import { BUILT_IN_DOC_EXCLUDES } from "../config/load-config.js";
 import { isPathInsideOrEqual } from "../utils/path-safety.js";
+import { createGitignoreMatcher } from "./gitignore.js";
 
 export async function scanMarkdownFiles(projectRoot: string, config: MDGraphConfig): Promise<string[]> {
-  const ignore = await resolveIgnorePatterns(projectRoot, config);
+  const ignore = documentExcludePatterns(config);
+  const gitignore = config.index.followGitignore ? createGitignoreMatcher(projectRoot) : undefined;
   let entries: string[];
   try {
     entries = await glob(config.docs.include, {
@@ -17,7 +19,8 @@ export async function scanMarkdownFiles(projectRoot: string, config: MDGraphConf
       expandDirectories: false,
       dot: false,
       followSymbolicLinks: false,
-      ignore
+      ignore,
+      fs: gitignore && gitignoreScanFs(gitignore)
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -34,6 +37,7 @@ export async function scanMarkdownFiles(projectRoot: string, config: MDGraphConf
     if (!allowedExtensions.some((extension) => entry.toLowerCase().endsWith(extension))) {
       continue;
     }
+    if (gitignore?.ignores(entry)) continue;
     const stat = await safeStat(entry);
     if (stat && stat.size <= config.index.maxFileBytes) {
       accepted.push(entry);
@@ -44,7 +48,8 @@ export async function scanMarkdownFiles(projectRoot: string, config: MDGraphConf
 }
 
 export function scanMarkdownFilesSync(projectRoot: string, config: MDGraphConfig): string[] {
-  const ignore = resolveIgnorePatternsSync(projectRoot, config);
+  const ignore = documentExcludePatterns(config);
+  const gitignore = config.index.followGitignore ? createGitignoreMatcher(projectRoot) : undefined;
   let entries: string[];
   try {
     entries = globSync(config.docs.include, {
@@ -54,7 +59,8 @@ export function scanMarkdownFilesSync(projectRoot: string, config: MDGraphConfig
       expandDirectories: false,
       dot: false,
       followSymbolicLinks: false,
-      ignore
+      ignore,
+      fs: gitignore && gitignoreScanFs(gitignore)
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -69,29 +75,31 @@ export function scanMarkdownFilesSync(projectRoot: string, config: MDGraphConfig
     if (!allowedExtensions.some((extension) => entry.toLowerCase().endsWith(extension))) {
       return false;
     }
+    if (gitignore?.ignores(entry)) return false;
     const stat = safeStatSync(entry);
     return Boolean(stat && stat.size <= config.index.maxFileBytes);
   });
 }
 
-export async function resolveIgnorePatterns(projectRoot: string, config: MDGraphConfig): Promise<string[]> {
-  return uniquePatterns([
-    ...BUILT_IN_DOC_EXCLUDES,
-    ...config.docs.exclude,
-    ...(config.index.followGitignore ? await readGitignorePatterns(projectRoot) : [])
-  ]);
+export function documentExcludePatterns(config: MDGraphConfig): string[] {
+  return [...new Set([...BUILT_IN_DOC_EXCLUDES, ...config.docs.exclude])];
 }
 
-function resolveIgnorePatternsSync(projectRoot: string, config: MDGraphConfig): string[] {
-  return uniquePatterns([
-    ...BUILT_IN_DOC_EXCLUDES,
-    ...config.docs.exclude,
-    ...(config.index.followGitignore ? readGitignorePatternsSync(projectRoot) : [])
-  ]);
-}
-
-function uniquePatterns(patterns: readonly string[]): string[] {
-  return [...new Set(patterns)];
+function gitignoreScanFs(gitignore: ReturnType<typeof createGitignoreMatcher>) {
+  // tinyglobby's directory reader handles explicit globs independently. Return
+  // no entries for Git-excluded directories so traversal stops at that boundary.
+  return {
+    readdir: ((...args: Parameters<typeof readdir>) => {
+      if (typeof args[0] === "string" && gitignore.ignores(args[0], true)) {
+        queueMicrotask(() => args[2](null, []));
+      } else {
+        readdir(...args);
+      }
+    }) as typeof readdir,
+    readdirSync: ((...args: Parameters<typeof readdirSync>) => (
+      typeof args[0] === "string" && gitignore.ignores(args[0], true) ? [] : readdirSync(...args)
+    )) as typeof readdirSync
+  };
 }
 
 async function safeStat(filePath: string): Promise<Awaited<ReturnType<typeof fs.stat>> | undefined> {
@@ -108,49 +116,4 @@ function safeStatSync(filePath: string): ReturnType<typeof statSync> | undefined
   } catch {
     return undefined;
   }
-}
-
-async function readGitignorePatterns(projectRoot: string): Promise<string[]> {
-  const target = path.join(projectRoot, ".gitignore");
-  let content: string;
-  try {
-    content = await fs.readFile(target, "utf8");
-  } catch {
-    return [];
-  }
-
-  return content
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#") && !line.startsWith("!"))
-    .flatMap(toFastGlobIgnorePatterns);
-}
-
-function readGitignorePatternsSync(projectRoot: string): string[] {
-  const target = path.join(projectRoot, ".gitignore");
-  let content: string;
-  try {
-    content = readFileSync(target, "utf8");
-  } catch {
-    return [];
-  }
-
-  return content
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#") && !line.startsWith("!"))
-    .flatMap(toFastGlobIgnorePatterns);
-}
-
-function toFastGlobIgnorePatterns(pattern: string): string[] {
-  const normalized = pattern.replace(/\\/g, "/").replace(/^\//, "");
-  const base = normalized.replace(/\/+$/, "");
-  if (!base) {
-    return [];
-  }
-
-  const directoryPattern = normalized.endsWith("/") ? `${base}/**` : base;
-  return base.includes("/")
-    ? [directoryPattern]
-    : [directoryPattern, `**/${directoryPattern}`];
 }

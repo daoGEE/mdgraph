@@ -92,6 +92,47 @@ describe("graph diff", () => {
     expect(report.diff?.impact.prSummary.length).toBeGreaterThan(0);
   }, 15000);
 
+  it("preserves non-ASCII renames when diffing a project inside a Git repository", async () => {
+    const root = makeTempRoot("mdgraph-diff-nested-");
+    const project = path.join(root, "workspace");
+    fs.mkdirSync(path.join(project, "docs"), { recursive: true });
+    const previousPath = "docs/旧设计.md";
+    const nextPath = "docs/新设计.md";
+    fs.writeFileSync(path.join(project, previousPath), "# Design\n\nA design within this project.\n");
+    fs.writeFileSync(path.join(root, "outside.md"), "# Outside\n");
+    initGit(root);
+    runGit(root, ["add", "."]);
+    runGit(root, ["commit", "-m", "base docs"]);
+    runGit(project, ["mv", previousPath, nextPath]);
+    runGit(root, ["mv", "outside.md", "outside-renamed.md"]);
+    await indexProject(project);
+
+    const diff = await generateGraphDiff(project, { base: "HEAD" });
+
+    expect(diff.documents).toMatchObject([{ path: nextPath, previousPath, change: "renamed", hashChanged: false }]);
+    expect(diff.summary.documentsRenamed).toBe(1);
+  }, 15000);
+
+  it("applies historical ancestor and nested ignore rules to a subproject snapshot", async () => {
+    const root = makeTempRoot("mdgraph-diff-ignore-");
+    const project = path.join(root, "packages", "manual");
+    fs.mkdirSync(path.join(project, "guides"), { recursive: true });
+    initGit(root);
+    fs.writeFileSync(path.join(root, ".gitignore"), "/packages/manual/archive.md\n");
+    fs.writeFileSync(path.join(project, "guides/.gitignore"), "*.md\n!current.md\n");
+    for (const name of ["archive.md", "guides/hidden.md", "guides/current.md"]) {
+      fs.writeFileSync(path.join(project, name), `# ${name}\n`);
+    }
+    runGit(root, ["add", "-f", "."]);
+    runGit(root, ["commit", "-m", "base rules"]);
+    await indexProject(project);
+    expect((await generateGraphDiff(project, { base: "HEAD" })).documents).toEqual([]);
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    await indexProject(project);
+    expect((await generateGraphDiff(project, { base: "HEAD" })).documents)
+      .toMatchObject([{ path: "archive.md", change: "added" }]);
+  }, 15_000);
+
   it("fails clearly for invalid base refs", async () => {
     const root = makeTempRoot("mdgraph-diff-invalid-");
     createFixtureDocs(root);

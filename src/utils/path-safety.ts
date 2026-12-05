@@ -6,7 +6,7 @@ export function isPathInsideOrEqual(root: string, target: string): boolean {
   const resolvedRoot = path.resolve(root);
   const resolvedTarget = path.resolve(target);
   const relative = path.relative(resolvedRoot, resolvedTarget);
-  return relative === "" || Boolean(relative && !relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 export function resolveInsideRoot(root: string, target: string): string | undefined {
@@ -46,7 +46,7 @@ export function realPathForAccess(target: string): string {
 
 export function assertProjectFilesInsideRoot(root: string, project: string): void {
   const actualRoot = fs.realpathSync(root);
-  for (const target of [project, ...[".gitignore", ".mdgraph", ".mdgraph/config.json", ".mdgraph/graph.db", ".mdgraph/graph.db-wal", ".mdgraph/graph.db-shm", ".mdgraph/graph.db-journal"].map((entry) => path.join(project, entry))]) {
+  for (const target of [project, ...[".mdgraph", ".mdgraph/config.json", ".mdgraph/graph.db", ".mdgraph/graph.db-wal", ".mdgraph/graph.db-shm", ".mdgraph/graph.db-journal"].map((entry) => path.join(project, entry))]) {
     if (!isPathInsideOrEqual(actualRoot, realPathForAccess(target))) {
       throw new Error(`Project files must stay inside served project root: ${root}. Start a separate MDGraph server with --path set to the intended external project.`);
     }

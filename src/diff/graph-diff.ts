@@ -9,6 +9,7 @@ import { openDatabase } from "../db/connection.js";
 import { GraphRepository, type StatusCounts } from "../db/repositories.js";
 import { indexProject } from "../indexer.js";
 import type { GraphDocument, GraphEdge, GraphSection, SourceRef } from "../types.js";
+import { resolveInsideRoot } from "../utils/path-safety.js";
 import { normalizePath } from "../utils/text.js";
 
 export interface GraphDiffReport {
@@ -64,8 +65,9 @@ interface GraphSnapshot {
 export async function generateGraphDiff(projectRoot: string, options: { base: string }): Promise<GraphDiffReport> {
   const resolvedRoot = path.resolve(projectRoot);
   const baseRevision = resolveBaseRevision(resolvedRoot, options.base);
-  const baseRoot = createBaseSnapshot(resolvedRoot, baseRevision);
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-diff-base-"));
   try {
+    const baseRoot = createBaseSnapshot(resolvedRoot, baseRevision, tempRoot);
     await indexProject(baseRoot, { full: true });
     const baseSnapshot = await graphSnapshot(baseRoot);
     const headSnapshot = await graphSnapshot(resolvedRoot);
@@ -103,7 +105,7 @@ export async function generateGraphDiff(projectRoot: string, options: { base: st
     report.impact.prSummary = prSummary(report);
     return report;
   } finally {
-    fs.rmSync(baseRoot, { recursive: true, force: true });
+    fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 }
 
@@ -315,16 +317,35 @@ function prSummary(report: GraphDiffReport): string[] {
   return summary;
 }
 
-function createBaseSnapshot(projectRoot: string, revision: string): string {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-diff-base-"));
-  const files = gitTrackedFiles(projectRoot, revision);
-  for (const filePath of files) {
-    writeBaseFile(projectRoot, tempRoot, revision, filePath);
+function createBaseSnapshot(projectRoot: string, revision: string, tempRoot: string): string {
+  const repoRoot = runGitText(projectRoot, ["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
+  const prefix = path.relative(repoRoot, fs.realpathSync(projectRoot));
+  const snapshot = path.join(tempRoot, prefix);
+  fs.mkdirSync(snapshot, { recursive: true });
+
+  const config = loadConfig(projectRoot);
+  if (config.index.followGitignore) {
+    // Reproduce the historical rule stack without copying unrelated repository content.
+    runGitText(tempRoot, ["init", "-q", "--template="]);
+    const ignoreCase = runGitText(repoRoot, ["config", "--type=bool", "--default=false", "core.ignoreCase"]).trim();
+    runGitText(tempRoot, ["config", "core.ignoreCase", ignoreCase]);
+    const ancestorRules: string[] = [];
+    for (let dir = prefix; dir && dir !== ".";) {
+      dir = path.dirname(dir);
+      ancestorRules.push(path.join(dir, ".gitignore").split(path.sep).join("/"));
+    }
+    if (ancestorRules.length) {
+      for (const file of gitTrackedFiles(repoRoot, revision, ancestorRules)) {
+        writeBaseFile(repoRoot, tempRoot, revision, file);
+      }
+    }
   }
-  const currentConfig = loadConfig(projectRoot);
-  fs.mkdirSync(path.dirname(configPath(tempRoot)), { recursive: true });
-  fs.writeFileSync(configPath(tempRoot), `${JSON.stringify(currentConfig, null, 2)}\n`, "utf8");
-  return tempRoot;
+  for (const file of gitTrackedFiles(projectRoot, revision)) {
+    writeBaseFile(projectRoot, snapshot, revision, file);
+  }
+  fs.mkdirSync(path.dirname(configPath(snapshot)), { recursive: true });
+  fs.writeFileSync(configPath(snapshot), `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  return snapshot;
 }
 
 function writeBaseFile(projectRoot: string, tempRoot: string, revision: string, gitPath: string): void {
@@ -334,7 +355,7 @@ function writeBaseFile(projectRoot: string, tempRoot: string, revision: string, 
     fs.writeFileSync(target, "");
     return;
   }
-  const result = spawnSync("git", ["show", `${revision}:${gitPath}`], {
+  const result = spawnSync("git", ["show", `${revision}:./${gitPath}`], {
     cwd: projectRoot,
     maxBuffer: 50 * 1024 * 1024,
     windowsHide: true
@@ -346,37 +367,39 @@ function writeBaseFile(projectRoot: string, tempRoot: string, revision: string, 
 }
 
 function needsContent(gitPath: string): boolean {
-  return /\.(?:md|mdx)$/i.test(gitPath) || gitPath === ".gitignore";
+  return /\.(?:md|mdx)$/i.test(gitPath) || path.posix.basename(gitPath) === ".gitignore";
 }
 
 function safeOutputPath(root: string, relativePath: string): string {
-  const normalized = normalizePath(relativePath).replace(/^\/+/, "");
-  const resolved = path.resolve(root, normalized);
-  const relative = path.relative(root, resolved);
-  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+  const resolved = resolveInsideRoot(root, relativePath);
+  if (!resolved || resolved === root) {
     throw new Error(`Unsafe path in Git tree: ${relativePath}`);
   }
   return resolved;
 }
 
 function resolveBaseRevision(projectRoot: string, baseRef: string): string {
-  return runGitText(projectRoot, ["rev-parse", "--verify", `${baseRef}^{commit}`]).trim();
+  return runGitText(projectRoot, ["rev-parse", "--verify", "--end-of-options", `${baseRef}^{commit}`]).trim();
 }
 
-function gitTrackedFiles(projectRoot: string, revision: string): string[] {
-  return runGitText(projectRoot, ["ls-tree", "-r", "-z", "--name-only", revision])
+function gitTrackedFiles(projectRoot: string, revision: string, paths: string[] = []): string[] {
+  return runGitText(projectRoot, ["--literal-pathspecs", "ls-tree", "-r", "-z", revision, "--", ...paths])
     .split("\0")
-    .filter(Boolean)
-    .map(normalizePath);
+    .filter((entry) => entry.startsWith("100"))
+    .map((entry) => entry.slice(entry.indexOf("\t") + 1));
 }
 
 function gitRenames(projectRoot: string, revision: string): Map<string, string> {
-  const output = runGitText(projectRoot, ["diff", "--name-status", "--find-renames", revision]);
+  const fields = runGitText(projectRoot, ["diff", "--name-status", "-z", "--find-renames", "--relative", revision, "--"]).split("\0");
   const renames = new Map<string, string>();
-  for (const line of output.split(/\r?\n/)) {
-    const parts = line.split("\t");
-    if (parts.length >= 3 && parts[0]?.startsWith("R") && isMarkdownPath(parts[1]) && isMarkdownPath(parts[2])) {
-      renames.set(normalizePath(parts[1]), normalizePath(parts[2]));
+  for (let index = 0; index < fields.length - 1;) {
+    const status = fields[index++];
+    const previousPath = fields[index++];
+    if (status.startsWith("R") || status.startsWith("C")) {
+      const nextPath = fields[index++];
+      if (status.startsWith("R") && isMarkdownPath(previousPath) && isMarkdownPath(nextPath)) {
+        renames.set(normalizePath(previousPath), normalizePath(nextPath));
+      }
     }
   }
   return renames;

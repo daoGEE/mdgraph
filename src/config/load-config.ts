@@ -43,6 +43,7 @@ export interface InitProjectConfigResult {
   configCreated: boolean;
   gitignorePath: string;
   gitignoreUpdated: boolean;
+  gitignoreWarning?: string;
 }
 
 export const DEFAULT_CONFIG: MDGraphConfig = {
@@ -87,7 +88,7 @@ export function databasePath(projectRoot: string): string {
 export function loadConfig(projectRoot: string): MDGraphConfig {
   const target = configPath(projectRoot);
   if (!fs.existsSync(target)) {
-    return DEFAULT_CONFIG;
+    return mergeConfig(DEFAULT_CONFIG, {});
   }
 
   const raw = fs.readFileSync(target, "utf8");
@@ -125,24 +126,31 @@ export function initProjectConfig(projectRoot: string, docsInclude?: string[]): 
     configPath: target,
     configCreated,
     gitignorePath: gitignore.path,
-    gitignoreUpdated: gitignore.updated
+    gitignoreUpdated: gitignore.updated,
+    ...(gitignore.warning ? { gitignoreWarning: gitignore.warning } : {})
   };
 }
 
-function ensureMdgraphGitignore(projectRoot: string): { path: string; updated: boolean } {
+function ensureMdgraphGitignore(projectRoot: string): { path: string; updated: boolean; warning?: string } {
   const target = path.join(projectRoot, ".gitignore");
-  const existing = fs.existsSync(target) ? fs.readFileSync(target, "utf8") : "";
+  const entry = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (entry && !entry.isFile()) {
+    return { path: target, updated: false, warning: `Skipped ${target}. Use a regular .gitignore file to protect local MDGraph artifacts.` };
+  }
+  const existing = entry ? fs.readFileSync(target, "utf8") : "";
   if (hasMdgraphIgnoreProtection(existing)) {
     return { path: target, updated: false };
   }
 
-  const separator = existing.length ? (existing.endsWith("\n") ? "\n" : "\n\n") : "";
-  fs.writeFileSync(target, `${existing}${separator}${MDGRAPH_GITIGNORE_BLOCK}\n`, "utf8");
+  const lineEnding = existing.match(/\r?\n/)?.[0] ?? "\n";
+  const separator = existing.length ? (existing.endsWith("\n") ? lineEnding : lineEnding.repeat(2)) : "";
+  const ignoreBlock = MDGRAPH_GITIGNORE_BLOCK.replaceAll("\n", lineEnding);
+  fs.writeFileSync(target, `${existing}${separator}${ignoreBlock}${lineEnding}`, "utf8");
   return { path: target, updated: true };
 }
 
 function hasMdgraphIgnoreProtection(content: string): boolean {
-  return content.includes(MDGRAPH_GITIGNORE_BLOCK);
+  return content.replaceAll("\r\n", "\n").includes(MDGRAPH_GITIGNORE_BLOCK);
 }
 
 function mergeConfig(base: MDGraphConfig, override: Partial<MDGraphConfig>): MDGraphConfig {
@@ -185,15 +193,15 @@ function mergeConfig(base: MDGraphConfig, override: Partial<MDGraphConfig>): MDG
 
 function nonEmptyStringArray(value: unknown, fallback: string[]): string[] {
   if (!Array.isArray(value)) {
-    return fallback;
+    return [...fallback];
   }
   const result = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
-  return result.length ? result : fallback;
+  return result.length ? result : [...fallback];
 }
 
 function stringArray(value: unknown, fallback: string[]): string[] {
   if (!Array.isArray(value)) {
-    return fallback;
+    return [...fallback];
   }
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
 }
