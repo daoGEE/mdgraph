@@ -1,6 +1,6 @@
 ---
 wiki_id: project-overview
-evidence_hash: 43b8498bcaba6d76c255ef6a981afde03be0a2e573be1a37f06cde28eed4fed5
+evidence_hash: d41f05ca1d858f7601e3d3e1d3ede0476196b312806801ce16e6ed5006a3b5e8
 source_docs:
   - README-ZH.md
   - README.md
@@ -14,7 +14,8 @@ source_docs:
   - agent-pack/mdgraph-agent-instructions.md
   - agent-pack/prompts/relationship-trace.md
   - agent-pack/prompts/status-doctor.md
-source_refs: []
+source_refs:
+  - server.json
 ---
 
 # MDGraph Project Overview
@@ -33,6 +34,8 @@ The core indexing and query path works locally without cloud services, embedding
 - The Wiki workflow plans and verifies a user-maintained manual; MDGraph never generates or overwrites its prose.
 
 ## Install and create the first index
+
+The MCP Registry lists MDGraph as `io.github.daoGEE/mdgraph`. Its installation prompt takes the absolute path of the project you want to index.
 
 MDGraph requires Node.js 22.5.0 or later with `node:sqlite` and SQLite FTS5. The stock Node.js 22.5.0 build lacks FTS5. Use an FTS5-capable build such as Node.js 22.23.2 or 26.5.0.
 

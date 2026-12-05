@@ -4,6 +4,8 @@ All notable changes to MDGraph are documented here. MDGraph follows semantic ver
 
 ## Unreleased
 
+## 1.2.3 - 2026-12-05
+
 ### Fixed
 
 - Keep section anchors unique when literal heading suffixes collide with generated anchors. Indexing rebuilds older extraction results once.
@@ -16,6 +18,10 @@ All notable changes to MDGraph are documented here. MDGraph follows semantic ver
 - Preserve Unicode paths and renames in Git-scoped diagnostics and graph diffs from repository subdirectories.
 - Create each private bundle from a consistent SQLite snapshot, including committed changes still in the WAL.
 - Align structured-query sorting across execution paths and preserve relationship direction in Mermaid trace exports.
+
+## 1.2.2 - 2026-12-05
+
+- Add official MCP Registry metadata for installing the local stdio server with a user-selected project directory.
 
 ## 1.2.1 - 2026-10-13
 

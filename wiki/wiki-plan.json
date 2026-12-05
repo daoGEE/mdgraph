@@ -1,8 +1,8 @@
 {
   "format": "mdgraph-wiki-plan",
   "formatVersion": 2,
-  "graphHash": "11494b80b923dbbfa43024f99e0e30313018b1f35594641d4c1e34157d212325",
-  "sourceHash": "2c22c1327aedb2ee5f7ea6d4669ccc503fd26a424f64703487ffb893c1dd0cda",
+  "graphHash": "58c8b402ca13642c5757ace7dfcb454bb802aa00594e90d4d5141fb938306db3",
+  "sourceHash": "3da6789ee4b15dee47a668335d4630b79c6505a700253e729662ad82e02fc55d",
   "wikiDir": "wiki",
   "strictFreshness": {
     "state": "fresh",
@@ -36,12 +36,14 @@
         "document:393ed3620976eee70c58",
         "document:234b5c9ec85546293f9b"
       ],
-      "sourceRefs": [],
+      "sourceRefs": [
+        "server.json"
+      ],
       "evidenceQueries": [
         "product positioning and non-goals",
         "installation indexing first query"
       ],
-      "evidenceHash": "43b8498bcaba6d76c255ef6a981afde03be0a2e573be1a37f06cde28eed4fed5",
+      "evidenceHash": "d41f05ca1d858f7601e3d3e1d3ede0476196b312806801ce16e6ed5006a3b5e8",
       "dependencySnapshot": {
         "documents": [
           {
@@ -77,7 +79,7 @@
           {
             "id": "document:5b0890d463a3c226ce10",
             "path": "CHANGELOG.md",
-            "hash": "88ad1fdb4008801a648f932aa880dbf6a9bd3df543f2d310d1c0053297330625"
+            "hash": "2ab329b62728a7f1fc69bf32209b8100d95775a051e81a7788ef3e84175c31e3"
           },
           {
             "id": "document:69a08c1c5ece0db00859",
@@ -105,7 +107,12 @@
             "hash": "4c29c91f1713e351263199ac4f97e9659ea8751620e9a102185731d213b54d12"
           }
         ],
-        "sourceRefs": []
+        "sourceRefs": [
+          {
+            "path": "server.json",
+            "fingerprint": "01c577aa03b1d3ee1871d4a28e872248de564509f235b896ffbe21cfbf4b2637"
+          }
+        ]
       },
       "gaps": []
     },
@@ -756,6 +763,7 @@
         "document:d39eab03dd9a982acc78"
       ],
       "sourceRefs": [
+        "server.json",
         "src/bin/mdgraph.ts",
         "src/bundle/bundle.ts",
         "src/db/connection.ts",
@@ -780,7 +788,7 @@
         "operations troubleshooting doctor freshness",
         "watch provider failure recovery"
       ],
-      "evidenceHash": "2cd432839307cc0e411135cd02e460cec6dc081030baa044c62904412d9a51bb",
+      "evidenceHash": "965833dba93bd1f99b571b36891a6736ce545559bb382fe5588caaeadaf9d019",
       "dependencySnapshot": {
         "documents": [
           {
@@ -816,7 +824,7 @@
           {
             "id": "document:5b0890d463a3c226ce10",
             "path": "CHANGELOG.md",
-            "hash": "88ad1fdb4008801a648f932aa880dbf6a9bd3df543f2d310d1c0053297330625"
+            "hash": "2ab329b62728a7f1fc69bf32209b8100d95775a051e81a7788ef3e84175c31e3"
           },
           {
             "id": "document:0af6411942f24677ee24",
@@ -845,6 +853,10 @@
           }
         ],
         "sourceRefs": [
+          {
+            "path": "server.json",
+            "fingerprint": "01c577aa03b1d3ee1871d4a28e872248de564509f235b896ffbe21cfbf4b2637"
+          },
           {
             "path": "src/bin/mdgraph.ts",
             "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"

@@ -1,6 +1,6 @@
 ---
 wiki_id: operations
-evidence_hash: 2cd432839307cc0e411135cd02e460cec6dc081030baa044c62904412d9a51bb
+evidence_hash: 965833dba93bd1f99b571b36891a6736ce545559bb382fe5588caaeadaf9d019
 source_docs:
   - docs/ZH/Operations.md
   - docs/EN/Operations.md
@@ -15,6 +15,7 @@ source_docs:
   - docs/EN/README.md
   - docs/EN/Retrieval_and_Context.md
 source_refs:
+  - server.json
   - src/bin/mdgraph.ts
   - src/bundle/bundle.ts
   - src/db/connection.ts
@@ -63,6 +64,8 @@ Use `serve --mcp --no-watch` to query an existing index without writing to the p
 mdgraph index --path /project
 mdgraph serve --mcp --no-watch --path /project
 ```
+
+The MCP Registry entry uses `serve --mcp --path <project_directory>` over stdio. To serve an archive read-only, add `--no-watch` to the client's launch arguments.
 
 A separately supervised `mdgraph watch --path /project` can also keep the index current for the read-only server.
 

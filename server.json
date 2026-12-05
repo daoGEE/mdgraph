@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.daoGEE/mdgraph",
+  "title": "MDGraph",
+  "description": "MDGraph 帮 AI 编程助手读项目文档。它把本地 Markdown 文档的相关章节和文档引用的代码文件连起来。查一个功能时，助手能找到当初的设计说明，再顺着说明找到对应的代码。",
+  "repository": {
+    "url": "https://github.com/daoGEE/mdgraph",
+    "source": "github"
+  },
+  "version": "1.2.4",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@daogee/mdgraph",
+      "version": "1.2.3",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        },
+        {
+          "type": "positional",
+          "value": "--mcp"
+        },
+        {
+          "type": "positional",
+          "value": "--path"
+        },
+        {
+          "type": "positional",
+          "valueHint": "project_directory",
+          "description": "Absolute path to the local project whose Markdown files you want to index.",
+          "isRequired": true,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
