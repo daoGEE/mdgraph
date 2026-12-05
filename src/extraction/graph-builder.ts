@@ -12,14 +12,16 @@ import type {
   SourceRef
 } from "../types.js";
 import { EDGE_WEIGHTS } from "../types.js";
-import { LinkResolver } from "../resolution/link-resolver.js";
+import { LinkResolver, type LinkDocument } from "../resolution/link-resolver.js";
 import { stableId } from "../utils/id.js";
 import { estimateTokens, normalizeEntityName, normalizePath } from "../utils/text.js";
 import { type ExtractedEntity, extractEntities, inferEntityKind } from "./entity-extractor.js";
+import { resolveDocumentIdentities } from "../parser/document-identities.js";
 
-export function buildGraphRecords(documents: ParsedDocument[], config: MDGraphConfig): GraphRecordSet {
+export function buildGraphRecords(input: ParsedDocument[], config: MDGraphConfig, retained: readonly LinkDocument[] = []): GraphRecordSet {
+  const { documents } = resolveDocumentIdentities(input, retained);
   const now = new Date().toISOString();
-  const resolver = new LinkResolver(documents);
+  const resolver = new LinkResolver([...documents, ...retained]);
   const graphDocuments: GraphDocument[] = [];
   const sections: GraphSection[] = [];
   const chunks: GraphChunk[] = [];
@@ -63,7 +65,15 @@ export function buildGraphRecords(documents: ParsedDocument[], config: MDGraphCo
       edges.push(makeEdge(section.id, chunk.id, "CONTAINS", "heading", 1, now));
     }
 
-    for (const extracted of extractEntities(document, config)) {
+    const wikiLinks = document.wikiLinks.map((link) => ({
+      link,
+      result: resolver.resolveDocumentRefDetails(link.target, document, link.anchor)
+    }));
+    const entityDocument = {
+      ...document,
+      wikiLinks: wikiLinks.filter(({ result }) => result.status !== "ambiguous").map(({ link }) => link)
+    };
+    for (const extracted of extractEntities(entityDocument, config)) {
       const entity = ensureEntity(entities, entityByKey, extracted, now);
       const fromId = extracted.sectionId ?? document.id;
       edges.push(makeEdge(
@@ -89,10 +99,9 @@ export function buildGraphRecords(documents: ParsedDocument[], config: MDGraphCo
       }
     }
 
-    for (const link of document.wikiLinks) {
-      const resolved = resolver.resolveDocumentRef(link.target, document, link.anchor);
-      if (resolved) {
-        edges.push(makeEdge(link.sectionId ?? document.id, resolved.nodeId, "LINKS_TO", "wikilink", 0.9, now));
+    for (const { link, result } of wikiLinks) {
+      if (result.status === "resolved") {
+        edges.push(makeEdge(link.sectionId ?? document.id, result.reference.nodeId, "LINKS_TO", "wikilink", 0.9, now));
       }
     }
   }
@@ -135,11 +144,12 @@ function addRelationshipEdges(
   now: string
 ): void {
   for (const reference of references) {
-    const resolved = resolver.resolveDocumentRef(reference, document);
-    if (resolved) {
-      edges.push(makeEdge(document.id, resolved.nodeId, kind, provenance, 1, now));
+    const result = resolver.resolveDocumentRefDetails(reference, document);
+    if (result.status === "resolved") {
+      edges.push(makeEdge(document.id, result.reference.nodeId, kind, provenance, 1, now));
       continue;
     }
+    if (result.status === "ambiguous") continue;
     const entity = ensureEntity(entities, entityByKey, {
       name: reference,
       kind: inferEntityKind(reference)

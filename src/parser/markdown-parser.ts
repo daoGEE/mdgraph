@@ -8,6 +8,7 @@ import type { CodeSnippet, MarkdownLink, ParsedDocument, ParsedSection, WikiLink
 import { contentHash, stableId } from "../utils/id.js";
 import { assertInsideRoot } from "../utils/path-safety.js";
 import { relativeUnixPath, slugifyHeading } from "../utils/text.js";
+import { preferredDocumentId } from "./document-identities.js";
 import { normalizeFrontmatter, parseFrontmatterBlock } from "./frontmatter.js";
 import { parseWikiLinkTarget } from "./links.js";
 
@@ -15,6 +16,7 @@ interface MdastNode {
   type: string;
   value?: string;
   url?: string;
+  identifier?: string;
   title?: string;
   depth?: number;
   lang?: string;
@@ -48,7 +50,7 @@ export function parseMarkdownDocument(projectRoot: string, absolutePath: string)
   const frontmatter = normalizeFrontmatter(parsed.data);
   const frontmatterDiagnostics = parsed.diagnostics;
   const relativePath = relativeUnixPath(projectRoot, absolutePath);
-  const id = stableId("document", frontmatter.id ?? relativePath.toLowerCase());
+  const id = preferredDocumentId({ relativePath, frontmatter });
   const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as MdastNode;
   const bodyLineOffset = parsed.bodyLineOffset;
   const bodyLines = body.split(/\r?\n/);
@@ -125,13 +127,19 @@ function buildSections(
   }
 
   const slugCounts = new Map<string, number>();
+  const usedAnchors = new Set<string>();
   return headings.map((heading, index) => {
     const next = headings[index + 1];
     const endBodyLine = next ? next.bodyLine - 1 : bodyLines.length;
     const baseSlug = slugifyHeading(heading.text);
-    const count = slugCounts.get(baseSlug) ?? 0;
-    slugCounts.set(baseSlug, count + 1);
-    const anchor = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`;
+    let occurrence = slugCounts.get(baseSlug) ?? 1;
+    let anchor = occurrence === 1 ? baseSlug : `${baseSlug}-${occurrence}`;
+    while (usedAnchors.has(anchor)) {
+      occurrence += 1;
+      anchor = `${baseSlug}-${occurrence}`;
+    }
+    slugCounts.set(baseSlug, occurrence + 1);
+    usedAnchors.add(anchor);
     const content = bodyLines.slice(Math.max(heading.bodyLine - 1, 0), Math.max(endBodyLine, heading.bodyLine - 1)).join("\n");
     return {
       id: stableId("section", `${documentId}:${anchor}`),
@@ -147,19 +155,29 @@ function buildSections(
 
 function collectMarkdownLinks(tree: MdastNode, sections: ParsedSection[], bodyLineOffset: number): MarkdownLink[] {
   const links: MarkdownLink[] = [];
+  const definitions = new Map<string, MdastNode>();
+  const references: MdastNode[] = [];
   visit(tree, (node) => {
-    if (node.type !== "link" || !node.url || !node.position) {
-      return;
+    if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node);
+    } else if (node.type === "link" || node.type === "linkReference") {
+      references.push(node);
+    }
+  });
+  for (const node of references) {
+    const target = node.type === "link" ? node : definitions.get(node.identifier ?? "");
+    if (!target?.url || !node.position) {
+      continue;
     }
     const line = node.position.start.line + bodyLineOffset;
     links.push({
       text: textOf(node),
-      url: node.url,
-      title: node.title,
+      url: target.url,
+      title: target.title,
       line,
       sectionId: findSectionId(sections, line)
     });
-  });
+  }
   return links;
 }
 

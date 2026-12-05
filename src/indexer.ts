@@ -5,6 +5,7 @@ import { GraphRepository, IndexGenerationConflict, type StatusCounts } from "./d
 import { buildGraphRecords } from "./extraction/graph-builder.js";
 import { parseMarkdownDocument } from "./parser/markdown-parser.js";
 import { scanMarkdownFiles } from "./scanner/file-scanner.js";
+import { readRetainedLinkDocuments } from "./resolution/retained-link-documents.js";
 import { embedChunks } from "./semantic/embed-chunks.js";
 import type { GraphRecordSet, MDGraphConfig } from "./types.js";
 import { relativePathInsideRoot } from "./utils/path-safety.js";
@@ -50,10 +51,11 @@ async function indexProjectAttempt(projectRoot: string, options: IndexOptions): 
   }
   const files = await scanMarkdownFiles(projectRoot, config);
   const { parsed, skippedFiles } = parseScannedFiles(projectRoot, files);
-  const records = buildGraphRecords(parsed, config);
   const db = openDatabase(projectRoot);
   try {
     const repository = new GraphRepository(db);
+    const retained = readRetainedLinkDocuments(repository, new Set(skippedFiles.map((file) => file.path)));
+    const records = buildGraphRecords(parsed, config, retained);
     const existingCounts = repository.counts();
     const writeState = repository.indexWriteState();
     const requiresCompleteEmbedding = config.embedding.enabled && !hasMatchingVectorCoverage(repository, config, existingCounts);
@@ -82,14 +84,18 @@ async function indexProjectAttempt(projectRoot: string, options: IndexOptions): 
 
     const existing = repository.documentHashes();
     const currentPaths = new Set(files.map((file) => relativePathInsideRoot(projectRoot, file)).filter((value): value is string => Boolean(value)));
-    const changedDocuments = parsed.filter((document) => existing.get(document.relativePath)?.hash !== document.hash);
+    const changedDocuments = records.documents.filter((document) => {
+      const previous = existing.get(document.path);
+      return previous?.hash !== document.hash || previous.id !== document.id;
+    });
     const deletedDocumentIds = [...existing.entries()]
       .filter(([documentPath]) => !currentPaths.has(documentPath))
       .map(([, document]) => document.id);
-    if (changedDocuments.length || deletedDocumentIds.length) {
+    const shouldReconcile = skippedFiles.length === 0;
+    if (changedDocuments.length || deletedDocumentIds.length || (shouldReconcile && writeState.sharedGraphDirty)) {
       const changedIds = new Set(changedDocuments.map((document) => document.id));
       const replacedDocumentIds = changedDocuments
-        .map((document) => existing.get(document.relativePath)?.id)
+        .map((document) => existing.get(document.path)?.id)
         .filter((existingId): existingId is string => typeof existingId === "string" && !changedIds.has(existingId));
       const changedRecords = filterRecordsForDocuments(records, changedIds);
       changedRecords.vectors = await vectorsForChunks(repository, changedRecords.chunks, config);
@@ -97,9 +103,10 @@ async function indexProjectAttempt(projectRoot: string, options: IndexOptions): 
         changedRecords,
         [...changedIds],
         [...deletedDocumentIds, ...replacedDocumentIds],
-        skippedFiles.length === 0 ? records : undefined,
+        records,
         {
           expectedGeneration,
+          partialCanonical: !shouldReconcile,
           // Do not mark a partial, parser-skipped candidate as a completed
           // extraction-config rebuild. The next successful scan must retry it.
           extractionFingerprint: requiresRebuild ? writeState.extractionFingerprint : fingerprint
@@ -133,6 +140,8 @@ async function vectorsForChunks(repository: GraphRepository, chunks: GraphRecord
 
 function extractionFingerprint(config: MDGraphConfig): string {
   const extraction = {
+    // Rebuild indexes created before anchors and colliding documents had unique IDs.
+    version: 3,
     docs: config.docs,
     index: config.index,
     entities: {
@@ -150,7 +159,7 @@ function hasMatchingVectorCoverage(repository: GraphRepository, config: MDGraphC
   if (counts.chunks === 0) {
     return true;
   }
-  return repository.storageDiagnostics().vectors.providers.some((provider) => (
+  return repository.vectorProfiles().some((provider) => (
     provider.provider === config.embedding.provider
     && provider.model === config.embedding.model
     && provider.dimensions === config.embedding.dimensions

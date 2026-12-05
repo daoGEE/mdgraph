@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { indexProject } from "../src/indexer.js";
 import { openDatabase } from "../src/db/connection.js";
 import { GraphRepository } from "../src/db/repositories.js";
@@ -10,6 +10,7 @@ import { evaluateRetrieval, evaluateRetrievalAsync } from "../src/evaluation/ret
 
 it("distinguishes indexed evidence from evidence returned by this query", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-evaluation-evidence-"));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, "policy.md"), "---\ndefines: [HiddenPolicy]\nsource_refs: [src/policy.ts]\n---\n# Policy\nOperational instructions.\n");
   await indexProject(root);
   const repository = new GraphRepository(openDatabase(root));

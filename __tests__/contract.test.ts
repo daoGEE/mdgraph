@@ -101,11 +101,13 @@ describe("public contracts", () => {
     expect(DOCTOR_WARNING_CODES).toEqual([
       "index.stale",
       "link.dead",
+      "link.ambiguous",
       "source_ref.missing",
       "definition.missing",
       "definition.duplicate",
       "content.risk",
       "document.orphan",
+      "document.duplicate_identity",
       "document.deleted",
       "document.weakly_linked",
       "document.deprecated_referenced",

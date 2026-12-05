@@ -12,7 +12,7 @@ import type {
   Provenance,
   SourceRef
 } from "../types.js";
-import { decodeFloat32Vector, encodeFloat32Vector } from "../semantic/vector-codec.js";
+import { decodeFloat32Vector, encodeFloat32Vector, encodeVectorJsonAsFloat32Blob } from "../semantic/vector-codec.js";
 import { ftsIndexContent } from "../utils/fts.js";
 import { normalizePath, slugifyHeading } from "../utils/text.js";
 import type {
@@ -35,6 +35,7 @@ export interface StatusCounts {
 export interface IndexWriteState {
   expectedGeneration?: number;
   extractionFingerprint?: string;
+  partialCanonical?: boolean;
 }
 
 export class IndexGenerationConflict extends Error {
@@ -133,7 +134,8 @@ export interface AmbiguousNodeCandidate {
 export type NodeResolution =
   | { status: "found"; node: NodeRecord }
   | { status: "not_found"; query: string; error: "not_found" }
-  | { status: "ambiguous"; query: string; error: "ambiguous_section"; candidates: AmbiguousNodeCandidate[] };
+  | { status: "ambiguous"; query: string; error: "ambiguous_section"; candidates: AmbiguousNodeCandidate[] }
+  | { status: "ambiguous"; query: string; error: "ambiguous_document"; candidates: Array<{ kind: "document"; id: string; documentPath: string; title: string }> };
 
 export interface SemanticSearchRow extends ChunkSearchRow {
   similarity: number;
@@ -174,28 +176,35 @@ export interface StructuredPredicateDocumentIds {
 type InsertMode = "strict" | "incremental";
 
 export class GraphRepository {
+  private vectorColumnName?: "vector_blob" | "vector_json";
+
   constructor(private readonly db: SqliteDatabase) {}
 
   close(): void {
     this.db.close();
   }
 
-  indexWriteState(): { extractionFingerprint?: string; generation: number } {
-    const rows = this.db.prepare("SELECT key, value FROM schema_metadata WHERE key IN ('index_extraction_fingerprint', 'index_generation')").all() as Array<{ key: string; value: string }>;
+  private vectorColumn(): "vector_blob" | "vector_json" {
+    return this.vectorColumnName ??= vectorStorageFormat(this.db) === "legacy_json" ? "vector_json" : "vector_blob";
+  }
+
+  indexWriteState(): { extractionFingerprint?: string; generation: number; sharedGraphDirty: boolean } {
+    const rows = this.db.prepare("SELECT key, value FROM schema_metadata WHERE key IN ('index_extraction_fingerprint', 'index_generation', 'index_shared_graph_dirty')").all() as Array<{ key: string; value: string }>;
     const values = new Map(rows.map((row) => [row.key, row.value]));
     const generation = Number(values.get("index_generation") ?? "0");
     return {
       extractionFingerprint: values.get("index_extraction_fingerprint"),
-      generation: Number.isSafeInteger(generation) && generation >= 0 ? generation : 0
+      generation: Number.isSafeInteger(generation) && generation >= 0 ? generation : 0,
+      sharedGraphDirty: values.get("index_shared_graph_dirty") === "1"
     };
   }
 
   replaceAll(records: GraphRecordSet, state?: IndexWriteState): void {
     const write = this.db.transaction(() => {
       this.assertExpectedGeneration(state?.expectedGeneration);
-      this.db.exec("DELETE FROM chunks_fts; DELETE FROM chunk_vectors; DELETE FROM edges; DELETE FROM chunks; DELETE FROM source_refs; DELETE FROM entities; DELETE FROM sections; DELETE FROM documents;");
+      this.db.exec("INSERT INTO chunks_fts(chunks_fts) VALUES('delete-all'); DELETE FROM chunk_vectors; DELETE FROM edges; DELETE FROM chunks; DELETE FROM source_refs; DELETE FROM entities; DELETE FROM sections; DELETE FROM documents;");
       this.insertRecords(records, "strict");
-      this.writeIndexState(state);
+      this.writeIndexState(state, false);
     });
 
     write();
@@ -211,13 +220,13 @@ export class GraphRepository {
 
       this.insertRecords(records, "incremental");
       if (canonical) {
-        // Entity and deterministic edge resolution depends on every document, not
-        // only on the changed subset. Reconcile it from the complete candidate graph.
-        this.reconcileSharedGraphRecords(canonical);
+        // The candidate includes links from unchanged documents. When parsing
+        // skipped a document, only parsed documents own authoritative outgoing edges.
+        this.reconcileSharedGraphRecords(canonical, state?.partialCanonical === true);
       } else {
         this.pruneUnreferencedEntitiesAndSources();
       }
-      this.writeIndexState(state);
+      this.writeIndexState(state, !canonical || state?.partialCanonical === true);
     });
 
     write();
@@ -245,12 +254,20 @@ export class GraphRepository {
     return readSchemaMetadata(this.db);
   }
 
+  vectorProfiles(): VectorStorageStat[] {
+    return vectorStorageStats(this.db);
+  }
+
+  edgeKindStats(): EdgeKindStorageStat[] {
+    return edgeKindStorageStats(this.db);
+  }
+
   storageDiagnostics(): StorageDiagnostics {
     const pageSize = pragmaNumber(this.db, "page_size");
     const pageCount = pragmaNumber(this.db, "page_count");
     const freelistCount = pragmaNumber(this.db, "freelist_count");
     const objectSizes = objectStorageStats(this.db);
-    const providers = vectorStorageStats(this.db);
+    const providers = this.vectorProfiles();
 
     return {
       database: {
@@ -263,7 +280,7 @@ export class GraphRepository {
       },
       objects: objectSizes,
       pathGroups: pathStorageContributions(this.db),
-      edgeKinds: edgeKindStorageStats(this.db),
+      edgeKinds: this.edgeKindStats(),
       highDegreeNodes: highDegreeNodeStats(this.db, (id) => this.getNode(id)),
       vectors: {
         total: tableCount(this.db, "chunk_vectors"),
@@ -461,7 +478,7 @@ export class GraphRepository {
         s.level AS s_level, s.start_line AS s_start_line, s.end_line AS s_end_line, s.content AS s_content,
         c.id AS c_id, c.document_id AS c_document_id, c.section_id AS c_section_id, c.content AS c_content,
         c.token_estimate AS c_token_estimate, c.metadata_json AS c_metadata_json,
-        v.vector_blob AS vector_blob
+        v.${this.vectorColumn()} AS vector_value
       FROM chunk_vectors v
       JOIN chunks c ON c.id = v.chunk_id
       JOIN documents d ON d.id = c.document_id
@@ -475,7 +492,7 @@ export class GraphRepository {
         section: row.s_id ? rowToSection(row, "s_") : undefined,
         chunk: rowToChunk(row, "c_"),
         rank: 0,
-        similarity: cosine(queryVector, decodeFloat32Vector(row.vector_blob))
+        similarity: cosine(queryVector, decodeStoredVector(row.vector_value))
       }))
       .filter((row) => row.similarity > 0)
       .sort((a, b) => b.similarity - a.similarity)
@@ -498,14 +515,14 @@ export class GraphRepository {
     }
     const placeholders = uniqueChunkIds.map(() => "?").join(", ");
     const rows = this.db.prepare(`
-      SELECT chunk_id, vector_blob
+      SELECT chunk_id, ${this.vectorColumn()} AS vector_value
       FROM chunk_vectors
       WHERE provider = ? AND model = ? AND dimensions = ? AND chunk_id IN (${placeholders})
-    `).all(provider, model, dimensions, ...uniqueChunkIds) as Array<{ chunk_id: string; vector_blob: unknown }>;
+    `).all(provider, model, dimensions, ...uniqueChunkIds) as Array<{ chunk_id: string; vector_value: unknown }>;
     const vectors = new Map<string, number[]>();
     for (const row of rows) {
       try {
-        const vector = decodeFloat32Vector(row.vector_blob);
+        const vector = decodeStoredVector(row.vector_value);
         if (vector.length === dimensions) {
           vectors.set(row.chunk_id, vector);
         }
@@ -526,7 +543,7 @@ export class GraphRepository {
         s.level AS s_level, s.start_line AS s_start_line, s.end_line AS s_end_line, s.content AS s_content,
         c.id AS c_id, c.document_id AS c_document_id, c.section_id AS c_section_id, c.content AS c_content,
         c.token_estimate AS c_token_estimate, c.metadata_json AS c_metadata_json,
-        v.vector_blob AS vector_blob
+        v.${this.vectorColumn()} AS vector_value
       FROM chunk_vectors v
       JOIN chunks c ON c.id = v.chunk_id
       JOIN documents d ON d.id = c.document_id
@@ -538,7 +555,7 @@ export class GraphRepository {
     let invalidVectors = 0;
     for (const row of rows) {
       try {
-        const vector = decodeFloat32Vector(row.vector_blob);
+        const vector = decodeStoredVector(row.vector_value);
         if (vector.length !== dimensions || !vector.every(Number.isFinite) || !vector.some((value) => value !== 0)) {
           invalidVectors += 1;
           continue;
@@ -668,18 +685,13 @@ export class GraphRepository {
       return { status: "found", node: direct };
     }
 
+    const document = this.resolveDocumentQuery(trimmed);
+    if (document) return document;
+
     const pathAnchor = this.resolveSectionByPathAnchor(trimmed);
-    if (pathAnchor) {
-      return { status: "found", node: pathAnchor };
-    }
+    if (pathAnchor) return pathAnchor;
 
     const normalized = trimmed.toLowerCase();
-    const document = this.db.prepare("SELECT * FROM documents WHERE lower(path) = ? OR lower(title) = ? OR id = ? ORDER BY path, id LIMIT 1").get(normalized, normalized, query) as Record<string, unknown> | undefined;
-    if (document) {
-      const data = rowToDocument(document);
-      return { status: "found", node: { id: data.id, label: data.title, kind: "document", data } };
-    }
-
     const sourceRef = this.db.prepare("SELECT * FROM source_refs WHERE normalized_path = ? OR id = ? ORDER BY path, id LIMIT 1").get(normalized, query) as Record<string, unknown> | undefined;
     if (sourceRef) {
       const data = rowToSourceRef(sourceRef);
@@ -738,33 +750,50 @@ export class GraphRepository {
     return rows.map(rowToEdge);
   }
 
-  private resolveSectionByPathAnchor(query: string): NodeRecord | undefined {
-    const hashIndex = query.indexOf("#");
-    if (hashIndex < 0) {
-      return undefined;
-    }
-    const rawPath = normalizePath(query.slice(0, hashIndex).trim()).replace(/^\.\//, "").toLowerCase();
-    const rawAnchor = query.slice(hashIndex + 1).trim();
-    if (!rawPath || !rawAnchor) {
-      return undefined;
+  private resolveDocumentQuery(query: string, allowOmittedExtension = false): NodeResolution | undefined {
+    const path = normalizePath(query);
+    const exact = this.db.prepare("SELECT * FROM documents WHERE path = ?").get(path) as Record<string, unknown> | undefined;
+    if (exact) {
+      const data = rowToDocument(exact);
+      return { status: "found", node: { kind: "document", id: data.id, label: data.title, data } };
     }
 
-    const pathCandidates = sectionPathCandidates(rawPath);
-    const placeholders = pathCandidates.map(() => "?").join(", ");
-    const row = this.db.prepare(`
-      SELECT s.*
-      FROM sections s
-      JOIN documents d ON d.id = s.document_id
-      WHERE lower(d.path) IN (${placeholders}) AND lower(s.anchor) = ?
-      ORDER BY d.path ASC, s.start_line ASC, s.id ASC
-      LIMIT 1
-    `).get(...pathCandidates, slugifyHeading(rawAnchor)) as Record<string, unknown> | undefined;
+    const paths = allowOmittedExtension && !/\.mdx?$/i.test(path) ? [path, `${path}.md`, `${path}.mdx`] : [path];
+    const placeholders = paths.map(() => "?").join(", ");
+    const rows = this.db.prepare(`
+      SELECT * FROM documents
+      WHERE path COLLATE NOCASE IN (${placeholders}) OR title = ? COLLATE NOCASE
+        OR json_extract(metadata_json, '$.frontmatterId') = ? COLLATE NOCASE
+      ORDER BY path, id
+    `).all(...paths, query, query) as Record<string, unknown>[];
+    if (!rows.length) return undefined;
 
-    if (!row) {
-      return undefined;
+    const matches = rows.map((row) => rowToDocument(row));
+    if (matches.length === 1) {
+      const [data] = matches;
+      return { status: "found", node: { kind: "document", id: data.id, label: data.title, data } };
     }
+    return {
+      status: "ambiguous", error: "ambiguous_document", query,
+      candidates: matches.map(({ id, path: documentPath, title }) => ({ kind: "document", id, documentPath, title }))
+    };
+  }
+
+  private resolveSectionByPathAnchor(query: string): NodeResolution | undefined {
+    const hashIndex = query.lastIndexOf("#");
+    if (hashIndex <= 0) return undefined;
+    const anchor = query.slice(hashIndex + 1).trim();
+    if (!anchor) return undefined;
+
+    const document = this.resolveDocumentQuery(query.slice(0, hashIndex).trim(), true);
+    if (!document) return undefined;
+    if (document.status === "ambiguous") return { ...document, query };
+    if (document.status !== "found") return undefined;
+    const row = this.db.prepare("SELECT * FROM sections WHERE document_id = ? AND anchor = ?")
+      .get(document.node.id, slugifyHeading(anchor)) as Record<string, unknown> | undefined;
+    if (!row) return { status: "not_found", query, error: "not_found" };
     const data = rowToSection(row);
-    return { id: data.id, label: data.heading, kind: "section", data };
+    return { status: "found", node: { id: data.id, label: data.heading, kind: "section", data } };
   }
 
   private resolveSectionByHeading(query: string): NodeResolution {
@@ -1018,7 +1047,7 @@ export class GraphRepository {
     }
   }
 
-  private reconcileSharedGraphRecords(records: GraphRecordSet): void {
+  private reconcileSharedGraphRecords(records: GraphRecordSet, partial: boolean): void {
     const insertEntity = this.db.prepare(`
       INSERT INTO entities (id, name, normalized_name, kind, namespace, created_at, metadata_json)
       VALUES (@id, @name, @normalizedName, @kind, @namespace, @createdAt, @metadataJson)
@@ -1050,9 +1079,14 @@ export class GraphRepository {
     const candidateEntities = new Set(records.entities.map((entity) => entity.id));
     const candidateSources = new Set(records.sourceRefs.map((sourceRef) => sourceRef.id));
     const candidateEdges = new Set(records.edges.map((edge) => edge.id));
-    const staleEdges = this.db.prepare("SELECT id FROM edges WHERE provenance <> 'embedding_similarity'").all() as Array<{ id: string }>;
+    const parsedNodeIds = partial
+      ? new Set([...records.documents, ...records.sections, ...records.chunks].map((node) => node.id))
+      : undefined;
+    const staleEdges = this.db.prepare("SELECT id, from_id FROM edges WHERE provenance <> 'embedding_similarity'").all() as Array<{ id: string; from_id: string }>;
     const deleteEdge = this.db.prepare("DELETE FROM edges WHERE id = ?");
-    for (const edge of staleEdges) if (!candidateEdges.has(edge.id)) deleteEdge.run(edge.id);
+    for (const edge of staleEdges) {
+      if (!candidateEdges.has(edge.id) && (!parsedNodeIds || parsedNodeIds.has(edge.from_id))) deleteEdge.run(edge.id);
+    }
     for (const entity of records.entities) {
       const { metadata, ...fields } = entity;
       insertEntity.run({ ...fields, namespace: entity.namespace ?? null, metadataJson: toJson(metadata) });
@@ -1082,11 +1116,12 @@ export class GraphRepository {
     }
   }
 
-  private writeIndexState(state: IndexWriteState | undefined): void {
+  private writeIndexState(state: IndexWriteState | undefined, sharedGraphDirty: boolean): void {
     if (!state) return;
     const nextGeneration = (state.expectedGeneration ?? this.indexWriteState().generation) + 1;
     const upsert = this.db.prepare("INSERT OR REPLACE INTO schema_metadata (key, value) VALUES (?, ?)");
     if (state.extractionFingerprint !== undefined) upsert.run("index_extraction_fingerprint", state.extractionFingerprint);
+    upsert.run("index_shared_graph_dirty", sharedGraphDirty ? "1" : "0");
     upsert.run("index_generation", String(nextGeneration));
   }
 
@@ -1135,10 +1170,12 @@ export class GraphRepository {
   private compactStorage(options: { vacuum: boolean }): void {
     this.db.exec("INSERT INTO chunks_fts(chunks_fts) VALUES('optimize');");
     this.db.exec("PRAGMA optimize;");
-    this.db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
     if (options.vacuum) {
+      this.db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
       this.db.exec("VACUUM;");
       this.db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+    } else {
+      this.db.exec("PRAGMA wal_checkpoint(PASSIVE);");
     }
   }
 }
@@ -1335,11 +1372,6 @@ function definitionChunk(
   };
 }
 
-function sectionPathCandidates(rawPath: string): string[] {
-  const withoutExtension = rawPath.replace(/\.(?:md|mdx)$/i, "");
-  return [...new Set([rawPath, `${withoutExtension}.md`, `${withoutExtension}.mdx`])];
-}
-
 function tableCount(db: SqliteDatabase, table: keyof typeof countStatements): number {
   const row = db.prepare(countStatements[table]).get() as { count: number };
   return row.count;
@@ -1452,6 +1484,10 @@ function highDegreeNodeStats(db: SqliteDatabase, resolveNode: (id: string) => No
       degree: Number(row.degree)
     };
   });
+}
+
+function decodeStoredVector(value: unknown): number[] {
+  return decodeFloat32Vector(typeof value === "string" ? encodeVectorJsonAsFloat32Blob(value) : value);
 }
 
 function vectorStorageStats(db: SqliteDatabase): VectorStorageStat[] {

@@ -59,7 +59,14 @@ export function buildSourceBridgeReport(repository: GraphRepository, options: { 
 
   let artifact: SourceBridgeArtifact;
   try {
-    artifact = readBoundedJsonFile(artifactPath, "source bridge artifact") as SourceBridgeArtifact;
+    const value = readBoundedJsonFile(artifactPath, "source bridge artifact");
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("Expected a JSON object with an optional files array.");
+    }
+    artifact = value as SourceBridgeArtifact;
+    if (artifact.files !== undefined && !Array.isArray(artifact.files)) {
+      throw new Error("Expected files to be an array.");
+    }
   } catch (error) {
     return {
       format: "mdgraph-source-bridge",
@@ -74,7 +81,7 @@ export function buildSourceBridgeReport(repository: GraphRepository, options: { 
   }
   const files = new Map<string, NonNullable<SourceBridgeArtifact["files"]>[number]>();
   for (const file of artifact.files ?? []) {
-    if (typeof file.path === "string") {
+    if (typeof file?.path === "string") {
       files.set(normalizePath(file.path).toLowerCase(), file);
     }
   }
@@ -90,8 +97,8 @@ export function buildSourceBridgeReport(repository: GraphRepository, options: { 
     matched.push({
       sourceRef: sourceRef.path,
       artifactPath: normalizePath(file.path),
-      symbols: (file.symbols ?? [])
-        .filter((symbol) => typeof symbol.name === "string")
+      symbols: (Array.isArray(file.symbols) ? file.symbols : [])
+        .filter((symbol) => typeof symbol?.name === "string")
         .map((symbol) => ({
           name: String(symbol.name),
           kind: typeof symbol.kind === "string" ? symbol.kind : undefined

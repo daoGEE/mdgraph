@@ -5,9 +5,11 @@ import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, configPath, databasePath, initConfig, initProjectConfig, loadConfig } from "../src/config/load-config.js";
 import { openExistingDatabase } from "../src/db/connection.js";
+import { GraphRepository } from "../src/db/repositories.js";
 import { parseMarkdownDocument } from "../src/parser/markdown-parser.js";
 import { LinkResolver } from "../src/resolution/link-resolver.js";
 import { scanMarkdownFiles, scanMarkdownFilesSync } from "../src/scanner/file-scanner.js";
+import { indexProject } from "../src/indexer.js";
 
 let tempDirs: string[] = [];
 
@@ -19,6 +21,42 @@ afterEach(() => {
 });
 
 describe("configuration loading", () => {
+  it("isolates the loaded configuration of each project from mutable defaults", () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-config-isolated-empty-"));
+    const partial = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-config-isolated-partial-"));
+    tempDirs.push(empty, partial);
+    fs.writeFileSync(initConfig(partial), JSON.stringify({ entities: { enabledKinds: [] } }));
+    const defaults = structuredClone(DEFAULT_CONFIG);
+    for (const project of [empty, partial]) {
+      const config = loadConfig(project);
+      expect(config).not.toBe(DEFAULT_CONFIG);
+      expect(config.index).not.toBe(DEFAULT_CONFIG.index);
+      expect(config.docs.include).not.toBe(DEFAULT_CONFIG.docs.include);
+      expect(config.docs.exclude).not.toBe(DEFAULT_CONFIG.docs.exclude);
+      expect(config.entities.enabledKinds).not.toBe(DEFAULT_CONFIG.entities.enabledKinds);
+      expect(config.entities.stopEntities).not.toBe(DEFAULT_CONFIG.entities.stopEntities);
+      config.index.parseMdx = true;
+      config.docs.include.push("other/*.md");
+      config.docs.exclude.push("local/*.md");
+      config.entities.enabledKinds.push("concept");
+      config.entities.stopEntities.push("Local");
+    }
+    expect(loadConfig(empty)).toEqual(defaults);
+    expect(loadConfig(partial)).toEqual(defaults);
+  });
+
+  it("preserves CRLF line endings and recognizes an existing MDGraph ignore block", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-init-crlf-"));
+    tempDirs.push(root);
+    const target = path.join(root, ".gitignore");
+    fs.writeFileSync(target, "node_modules/\r\ndist/");
+    const expected = "node_modules/\r\ndist/\r\n\r\n# MDGraph local artifacts\r\n!.mdgraph/\r\n.mdgraph/*\r\n!.mdgraph/config.json\r\n";
+    expect(initProjectConfig(root).gitignoreUpdated).toBe(true);
+    expect(fs.readFileSync(target, "utf8")).toBe(expected);
+    expect(initProjectConfig(root).gitignoreUpdated).toBe(false);
+    expect(fs.readFileSync(target, "utf8")).toBe(expected);
+  });
+
   it("preserves explicit glob patterns, exclusions, uniqueness, hidden files and symlink boundaries", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-glob-compat-"));
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-glob-outside-"));
@@ -263,17 +301,25 @@ describe("scanMarkdownFiles", () => {
     const root = path.join(parent, "root");
     const outside = path.join(parent, "outside");
     fs.mkdirSync(path.join(root, "docs"), { recursive: true });
+    fs.mkdirSync(path.join(root, "..notes"));
     fs.mkdirSync(outside, { recursive: true });
     fs.writeFileSync(path.join(root, "docs", "included.md"), "# Included\n", "utf8");
+    fs.writeFileSync(path.join(root, "..notes", "local.md"), "# Local\n", "utf8");
     fs.writeFileSync(path.join(outside, "leaked.md"), "# Outside\n", "utf8");
 
-    const files = await scanMarkdownFiles(root, {
+    const config = {
       ...DEFAULT_CONFIG,
-      docs: { include: ["docs/**/*.md", "../outside/*.md"], exclude: [] }
-    });
+      docs: { include: ["docs/**/*.md", "..notes/*.md", "../outside/*.md"], exclude: [] }
+    };
+    const files = await scanMarkdownFiles(root, config);
 
     const relative = files.map((file) => path.relative(root, file).replace(/\\/g, "/")).sort();
-    expect(relative).toEqual(["docs/included.md"]);
+    expect(relative).toEqual(["..notes/local.md", "docs/included.md"]);
+    expect(scanMarkdownFilesSync(root, config)).toEqual(files);
+    initConfig(root, config.docs.include);
+    expect(loadConfig(root).docs.include).toEqual(config.docs.include);
+    expect(await indexProject(root)).toMatchObject({ changed: 2, skipped: 0 });
+    expect(await indexProject(root)).toMatchObject({ changed: 0, deleted: 0, unchanged: 2 });
   });
 });
 
@@ -288,6 +334,80 @@ describe("database opening", () => {
 });
 
 describe("LinkResolver", () => {
+  it("indexes encoded local URLs, fragments and literal percent signs", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-resolver-encoded-"));
+    tempDirs.push(root);
+    for (const name of ["中文 文档.md", "100%.md", "literal%20name.md", "status#v2.md"]) {
+      fs.writeFileSync(path.join(root, name), "# Target\n\n## 详细 信息\n");
+    }
+    fs.writeFileSync(path.join(root, "source.md"), [
+      "# Source",
+      "",
+      "[Encoded](%E4%B8%AD%E6%96%87%20%E6%96%87%E6%A1%A3.md?preview=1#%E8%AF%A6%E7%BB%86%20%E4%BF%A1%E6%81%AF)",
+      "[Percent](100%.md?view=1)",
+      "[Escaped percent](100%25.md#%E8%AF%A6%E7%BB%86-%E4%BF%A1%E6%81%AF)",
+      "[Literal encoded-looking name](literal%20name.md#%E8%AF%A6%E7%BB%86-%E4%BF%A1%E6%81%AF)",
+      "[Escaped delimiters](status%23v2%2Emd)",
+      "[Local](?view=1#%E8%AF%A6%E7%BB%86-%E4%BF%A1%E6%81%AF)",
+      "[External](https://example.com/100%25.md)",
+      "",
+      "## 详细 信息"
+    ].join("\n"));
+    await indexProject(root);
+    const repository = new GraphRepository(openExistingDatabase(root));
+    try {
+      const documents = new Map(repository.allDocuments().map((document) => [document.path, document.id]));
+      const sectionId = (file: string, anchor: string) => repository.allSections().find((section) => section.documentId === documents.get(file) && section.anchor === anchor)?.id;
+      const source = sectionId("source.md", "source")!;
+      const targets = repository.edgesFromNode(source).filter((edge) => edge.kind === "LINKS_TO").map((edge) => edge.toId);
+      expect(targets).toHaveLength(6);
+      expect(targets).toEqual(expect.arrayContaining([
+        sectionId("中文 文档.md", "详细-信息"),
+        documents.get("100%.md"),
+        sectionId("100%.md", "详细-信息"),
+        sectionId("literal%20name.md", "详细-信息"),
+        documents.get("status#v2.md"),
+        sectionId("source.md", "详细-信息")
+      ]));
+    } finally {
+      repository.close();
+    }
+  });
+
+  it("indexes explicit Markdown and MDX paths alongside ambiguous extensionless links", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-resolver-extensions-"));
+    tempDirs.push(root);
+    fs.mkdirSync(path.join(root, "docs", "nested"), { recursive: true });
+    fs.writeFileSync(path.join(root, "docs", "entry.md"), "# Markdown\n\n## Details\n");
+    fs.writeFileSync(path.join(root, "docs", "entry.mdx"), "# MDX\n\n## Details\n");
+    fs.writeFileSync(path.join(root, "docs", "nested", "source.md"), [
+      "# Source",
+      "",
+      "[Markdown](../entry.md#details)",
+      "[MDX](../entry.mdx#details)",
+      "[Project path](docs/entry.mdx)",
+      "[Ambiguous](../entry)"
+    ].join("\n"));
+    const config = initConfig(root);
+    fs.writeFileSync(config, JSON.stringify({ index: { parseMdx: true } }));
+    await indexProject(root);
+
+    const repository = new GraphRepository(openExistingDatabase(root));
+    try {
+      const documents = new Map(repository.allDocuments().map((document) => [document.path, document.id]));
+      const source = repository.allSections().find((section) => section.documentId === documents.get("docs/nested/source.md"))!;
+      const targets = repository.edgesFromNode(source.id).filter((edge) => edge.kind === "LINKS_TO").map((edge) => edge.toId);
+      expect(targets).toHaveLength(3);
+      expect(targets).toContain(documents.get("docs/entry.mdx"));
+      for (const filename of ["docs/entry.md", "docs/entry.mdx"]) {
+        const details = repository.allSections().find((section) => section.documentId === documents.get(filename) && section.anchor === "details");
+        expect(targets).toContain(details?.id);
+      }
+    } finally {
+      repository.close();
+    }
+  });
+
   it("resolves relative links, anchors, aliases, and Windows-style references", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-resolver-"));
     tempDirs.push(root);

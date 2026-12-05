@@ -1,10 +1,11 @@
+import { formatAmbiguousNodeQuery } from "../query/node-resolution.js";
 import fs from "node:fs";
 import path from "node:path";
 import { computeStatusFreshness, type StatusFreshness } from "../analysis/status-freshness.js";
 import { MCP_LIMITS } from "../config/limits.js";
 import { databasePath, loadConfig } from "../config/load-config.js";
 import { openExistingDatabase } from "../db/connection.js";
-import { GraphRepository, type NodeRecord, type NodeResolution, type StatusCounts } from "../db/repositories.js";
+import { GraphRepository, type NodeRecord, type StatusCounts } from "../db/repositories.js";
 import {
   CONTEXT_PACKING_STRATEGIES,
   buildContext,
@@ -574,13 +575,6 @@ function formatNode(node: NodeRecord, repository: GraphRepository, card?: Knowle
     related.length ? `Related edges:\n${related.join("\n")}` : "Related edges: none",
     card ? formatKnowledgeCard(card) : ""
   ].filter(Boolean).join("\n\n");
-}
-
-function formatAmbiguousNodeQuery(resolution: Extract<NodeResolution, { status: "ambiguous" }>): string {
-  const candidates = resolution.candidates
-    .map((candidate) => `- ${candidate.documentPath}#${candidate.anchor}:${candidate.line} (${candidate.heading})`)
-    .join("\n");
-  return `Ambiguous section query: ${resolution.query}\n${candidates}`;
 }
 
 function formatTrace(trace: TraceResult): string {

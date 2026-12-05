@@ -1,3 +1,4 @@
+import { formatAmbiguousNodeQuery } from "./node-resolution.js";
 import type { GraphEdge, TraceStep } from "../types.js";
 import { GraphRepository } from "../db/repositories.js";
 
@@ -9,44 +10,43 @@ export interface TraceResult {
   message?: string;
 }
 
-interface QueueItem {
-  nodeId: string;
-  path: GraphEdge[];
-}
-
 export function traceNodes(repository: GraphRepository, fromQuery: string, toQuery: string, maxDepth = 6): TraceResult {
-  const from = repository.resolveNode(fromQuery);
-  const to = repository.resolveNode(toQuery);
-  if (!from || !to) {
-    return {
-      from: fromQuery,
-      to: toQuery,
-      found: false,
-      steps: [],
-      message: !from ? `Start node not found: ${fromQuery}` : `End node not found: ${toQuery}`
-    };
+  const start = repository.resolveNodeDetailed(fromQuery);
+  const end = repository.resolveNodeDetailed(toQuery);
+  if (start.status !== "found" || end.status !== "found") {
+    const unresolved = start.status !== "found" ? start : end;
+    const message = unresolved.status === "ambiguous"
+      ? formatAmbiguousNodeQuery(unresolved)
+      : start.status !== "found" ? `Start node not found: ${fromQuery}` : `End node not found: ${toQuery}`;
+    return { from: fromQuery, to: toQuery, found: false, steps: [], message };
   }
+  const from = start.node;
+  const to = end.node;
+  if (from.id === to.id) return { from: from.label, to: to.label, found: true, steps: [] };
 
-  const queue: QueueItem[] = [{ nodeId: from.id, path: [] }];
-  const visited = new Set<string>([from.id]);
-
-  while (queue.length) {
-    const current = queue.shift()!;
-    if (current.nodeId === to.id) {
-      return { from: from.label, to: to.label, found: true, steps: toTraceSteps(repository, from.id, current.path) };
-    }
-    if (current.path.length >= maxDepth) {
-      continue;
-    }
-
-    for (const edge of repository.edgesForNode(current.nodeId)) {
-      const nextId = edge.fromId === current.nodeId ? edge.toId : edge.fromId;
-      if (visited.has(nextId)) {
-        continue;
+  const incoming = new Map<string, GraphEdge>();
+  let frontier = [from.id];
+  for (let depth = 0; frontier.length && depth < maxDepth; depth++) {
+    const next: string[] = [];
+    for (const nodeId of frontier) {
+      for (const edge of repository.edgesForNode(nodeId)) {
+        const neighbor = edge.fromId === nodeId ? edge.toId : edge.fromId;
+        if (neighbor === from.id || incoming.has(neighbor)) continue;
+        incoming.set(neighbor, edge);
+        if (neighbor === to.id) {
+          const path: GraphEdge[] = [];
+          let cursor = to.id;
+          while (cursor !== from.id) {
+            const step = incoming.get(cursor)!;
+            path.push(step);
+            cursor = step.fromId === cursor ? step.toId : step.fromId;
+          }
+          return { from: from.label, to: to.label, found: true, steps: toTraceSteps(repository, from.id, path.reverse()) };
+        }
+        next.push(neighbor);
       }
-      visited.add(nextId);
-      queue.push({ nodeId: nextId, path: [...current.path, edge] });
     }
+    frontier = next;
   }
 
   return { from: from.label, to: to.label, found: false, steps: [], message: "No path found within the trace depth budget." };

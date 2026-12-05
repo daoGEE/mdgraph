@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { databasePath } from "../config/load-config.js";
 import { encodeVectorJsonAsFloat32Blob } from "../semantic/vector-codec.js";
+import { ftsIndexContent } from "../utils/fts.js";
 import { packageVersion } from "../version.js";
 import { createDatabase, type SqliteDatabase } from "./sqlite-adapter.js";
 
@@ -48,10 +49,12 @@ export function openDatabase(projectRoot: string, options: OpenDatabaseOptions =
       ensureFts5Available(db);
       const hadMetadata = hasSchemaMetadata(db);
       const schemaSql = readSchemaSql();
+      const schemaCookie = db.pragma("schema_version", { simple: true });
       db.exec(schemaSql);
-      ensureSchemaMetadata(db, { databaseExisted, hadMetadata });
-      migrateChunkFtsSchema(db, schemaSql);
-      migrateChunkVectorSchema(db, schemaSql);
+      const schemaRepaired = db.pragma("schema_version", { simple: true }) !== schemaCookie;
+      const migratedFts = migrateChunkFtsSchema(db, schemaSql);
+      const migratedVectors = migrateChunkVectorSchema(db, schemaSql);
+      ensureSchemaMetadata(db, { databaseExisted, hadMetadata, schemaChanged: schemaRepaired || migratedFts || migratedVectors });
     } catch (error) {
       db.close();
       throw error;
@@ -108,16 +111,25 @@ function hasSchemaMetadata(db: SqliteDatabase): boolean {
   return Boolean(row);
 }
 
-function ensureSchemaMetadata(db: SqliteDatabase, options: { databaseExisted: boolean; hadMetadata: boolean }): void {
-  const now = new Date().toISOString();
-  const values = schemaMetadataValues(db);
-  const baseline = values.get("baseline") ?? (options.databaseExisted && !options.hadMetadata ? "legacy" : "current");
-  const createdByVersion = values.get("created_by_version") ?? packageVersion();
-  const upsert = db.prepare("INSERT OR REPLACE INTO schema_metadata (key, value) VALUES (?, ?)");
-  upsert.run("schema_version", String(CURRENT_SCHEMA_VERSION));
-  upsert.run("created_by_version", createdByVersion);
-  upsert.run("updated_at", now);
-  upsert.run("baseline", baseline);
+function ensureSchemaMetadata(
+  db: SqliteDatabase,
+  options: { databaseExisted: boolean; hadMetadata: boolean; schemaChanged: boolean }
+): void {
+  const schemaVersion = String(CURRENT_SCHEMA_VERSION);
+  const isComplete = (values: Map<string, string>) => values.get("schema_version") === schemaVersion
+    && values.has("created_by_version") && values.has("updated_at") && values.has("baseline");
+  if (!options.schemaChanged && isComplete(schemaMetadataValues(db))) return;
+
+  db.transaction(() => {
+    const values = schemaMetadataValues(db);
+    if (!options.schemaChanged && isComplete(values)) return;
+    const baseline = values.get("baseline") ?? (options.databaseExisted && !options.hadMetadata ? "legacy" : "current");
+    const upsert = db.prepare("INSERT OR REPLACE INTO schema_metadata (key, value) VALUES (?, ?)");
+    upsert.run("schema_version", schemaVersion);
+    upsert.run("created_by_version", values.get("created_by_version") ?? packageVersion());
+    upsert.run("updated_at", new Date().toISOString());
+    upsert.run("baseline", baseline);
+  })();
 }
 
 function schemaMetadataValues(db: SqliteDatabase): Map<string, string> {
@@ -128,16 +140,24 @@ function schemaMetadataValues(db: SqliteDatabase): Map<string, string> {
   return new Map(rows.map((row) => [row.key, row.value]));
 }
 
-function migrateChunkFtsSchema(db: SqliteDatabase, schemaSql: string): void {
+function migrateChunkFtsSchema(db: SqliteDatabase, schemaSql: string): boolean {
   const row = db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'chunks_fts'").get() as { sql?: string } | undefined;
   if (!row?.sql || isExternalContentChunkFts(row.sql)) {
-    return;
+    return false;
   }
 
-  db.exec("DROP TABLE IF EXISTS chunks_fts;");
-  db.exec(schemaSql);
-  db.exec("INSERT INTO chunks_fts(rowid, content) SELECT rowid, content FROM chunks;");
-  compactDatabase(db);
+  const migrated = db.transaction(() => {
+    const current = db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'chunks_fts'").get() as { sql?: string } | undefined;
+    if (!current?.sql || isExternalContentChunkFts(current.sql)) return false;
+    db.exec("DROP TABLE IF EXISTS chunks_fts;");
+    db.exec(schemaSql);
+    const insert = db.prepare("INSERT INTO chunks_fts(rowid, content) VALUES (?, ?)");
+    const rows = db.prepare("SELECT rowid, content FROM chunks").all() as Array<{ rowid: number | bigint; content: string }>;
+    for (const row of rows) insert.run(row.rowid, ftsIndexContent(row.content));
+    return true;
+  })();
+  if (migrated) compactDatabase(db);
+  return migrated;
 }
 
 function isExternalContentChunkFts(sql: string): boolean {
@@ -145,12 +165,22 @@ function isExternalContentChunkFts(sql: string): boolean {
   return /content\s*=\s*'chunks'/.test(normalized) && /content_rowid\s*=\s*'rowid'/.test(normalized);
 }
 
-function migrateChunkVectorSchema(db: SqliteDatabase, schemaSql: string): void {
+function migrateChunkVectorSchema(db: SqliteDatabase, schemaSql: string): boolean {
   const columns = tableColumns(db, "chunk_vectors");
   if (!columns.has("vector_json")) {
-    return;
+    return false;
   }
 
+  const migrated = db.transaction(() => {
+    if (!tableColumns(db, "chunk_vectors").has("vector_json")) return false;
+    migrateLegacyVectorRows(db, schemaSql);
+    return true;
+  })();
+  if (migrated) compactDatabase(db);
+  return migrated;
+}
+
+function migrateLegacyVectorRows(db: SqliteDatabase, schemaSql: string): void {
   const rows = db.prepare(`
     SELECT chunk_id, provider, model, dimensions, vector_json, created_at
     FROM chunk_vectors
@@ -183,7 +213,6 @@ function migrateChunkVectorSchema(db: SqliteDatabase, schemaSql: string): void {
   }
 
   db.exec("DROP TABLE chunk_vectors_legacy;");
-  compactDatabase(db);
 }
 
 function tableColumns(db: SqliteDatabase, tableName: string): Set<string> {

@@ -406,6 +406,27 @@ describe("ToolHandler", () => {
     expect(content.freshness?.recommendation).toContain("freshness check failed while loading .mdgraph/config.json");
   });
 
+  it("lists duplicate document IDs and resolves an exact candidate through node and trace", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-mcp-ambiguous-id-"));
+    tempDirs.push(root);
+    for (const name of ["a", "b"]) {
+      fs.writeFileSync(path.join(root, name + ".md"), `---\nid: manual\n---\n# ${name}\n\n## Usage\n`);
+    }
+    await indexProject(root);
+    const handler = new ToolHandler(root);
+    for (const query of ["manual", "manual#usage"]) {
+      const response = handler.execute("mdgraph_node", { query });
+      expect(response.structuredContent).toMatchObject({
+        error: "ambiguous_document", candidates: [{ documentPath: "a.md" }, { documentPath: "b.md" }]
+      });
+    }
+    const result = handler.execute("mdgraph_node", { query: "b.md#usage" });
+    expect(result.structuredContent).toMatchObject({ node: { kind: "section", label: "Usage" } });
+    const trace = handler.execute("mdgraph_trace", { from: "manual", to: "b.md" });
+    expect(trace.content[0].text).toContain("Ambiguous document query");
+    expect(trace.content[0].text).toContain("b.md");
+  });
+
   it("resolves sections by path anchor and reports ambiguous heading queries", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-mcp-node-section-"));
     tempDirs.push(root);

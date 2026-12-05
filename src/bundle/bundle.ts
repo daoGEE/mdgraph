@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { configPath, databasePath, loadConfig } from "../config/load-config.js";
+import { databasePath, loadConfig } from "../config/load-config.js";
 import { createDatabase } from "../db/sqlite-adapter.js";
 import { openExistingDatabase } from "../db/connection.js";
 import { GraphRepository, type StatusCounts } from "../db/repositories.js";
 import type { MDGraphConfig } from "../types.js";
 import { readBoundedJsonFile } from "../utils/bounded-json.js";
+import { resolveInsideRoot } from "../utils/path-safety.js";
 import { packageVersion } from "../version.js";
 
 export type BundleVisibility = "private";
@@ -71,7 +72,7 @@ export interface BundleVerificationResult {
 export async function createGraphBundle(projectRoot: string, options: { profile?: string } = {}): Promise<BundleCreateResult> {
   const profile = options.profile ?? "private";
   if (profile !== "private") {
-    throw new Error(`Unsupported bundle profile: ${profile}. MDGraph 0.6 only supports private directory bundles.`);
+    throw new Error(`Unsupported bundle profile: ${profile}. Use --profile private to create a directory bundle.`);
   }
 
   const resolvedRoot = path.resolve(projectRoot);
@@ -81,62 +82,68 @@ export async function createGraphBundle(projectRoot: string, options: { profile?
   }
 
   const config = loadConfig(resolvedRoot);
-  const repository = new GraphRepository(openExistingDatabase(resolvedRoot));
-  let manifest: GraphBundleManifest;
-  let statusStorageReport: { counts: StatusCounts; storage: ReturnType<GraphRepository["storageDiagnostics"]> };
+  const createdAt = new Date().toISOString();
+  const revision = gitRevision(resolvedRoot);
+  const dirty = gitDirty(resolvedRoot);
+  const bundlesRoot = path.join(resolvedRoot, ".mdgraph", "bundles", "private");
+  fs.mkdirSync(bundlesRoot, { recursive: true });
+  const bundleDir = fs.mkdtempSync(path.join(bundlesRoot, `${safeTimestamp(createdAt)}-`));
   try {
-    const counts = repository.counts();
-    const storage = repository.storageDiagnostics();
-    const schema = repository.schemaMetadata();
-    const source = sourceSnapshot(config, repository.allDocuments().map((document) => ({ path: document.path, hash: document.hash })));
-    const createdAt = new Date().toISOString();
-    statusStorageReport = { counts, storage };
-    manifest = {
-      format: "mdgraph-bundle",
-      formatVersion: 1,
-      schemaVersion: schema.schemaVersion,
-      mdgraphVersion: packageVersion(),
-      createdAt,
-      visibility: "private",
-      sourceHash: source.sourceHash,
-      configHash: source.configHash,
-      provenance: {
-        command: "mdgraph bundle create --profile private",
-        gitRevision: gitRevision(resolvedRoot),
-        gitDirty: gitDirty(resolvedRoot),
-        indexedAt: repository.latestIndexedAt() ?? createdAt
-      },
-      counts,
-      documents: {
-        count: source.documents.length,
-        hash: source.documentsHash
-      }
-    };
-    repository.checkpointStorage();
-  } finally {
-    repository.close();
-  }
-
-  const bundleDir = path.join(resolvedRoot, ".mdgraph", "bundles", "private", safeTimestamp(manifest.createdAt));
-  const reportsDir = path.join(bundleDir, "reports");
-  fs.mkdirSync(reportsDir, { recursive: true });
-
-  const configSnapshotPath = path.join(bundleDir, "config.json");
-  fs.writeFileSync(configSnapshotPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
-  fs.copyFileSync(dbPath, path.join(bundleDir, "graph.db"));
-
-  const reportPath = path.join(reportsDir, "status-storage.json");
-  writeJson(reportPath, statusStorageReport);
-  manifest.reports = {
-    "status-storage": {
-      path: "reports/status-storage.json",
-      sha256: fileHash(reportPath)
+    const snapshotPath = path.join(bundleDir, "graph.db");
+    const live = openExistingDatabase(resolvedRoot);
+    try {
+      live.prepare("VACUUM INTO ?").run(snapshotPath);
+    } finally {
+      live.close();
     }
-  };
 
-  const manifestPath = path.join(bundleDir, "manifest.json");
-  writeJson(manifestPath, manifest);
-  return { bundleDir, manifestPath, manifest };
+    const repository = new GraphRepository(createDatabase(snapshotPath));
+    let manifest: GraphBundleManifest;
+    try {
+      const counts = repository.counts();
+      const source = sourceSnapshot(config, repository.allDocuments().map(({ path, hash }) => ({ path, hash })));
+      const reportPath = path.join(bundleDir, "reports", "status-storage.json");
+      fs.mkdirSync(path.dirname(reportPath));
+      writeJson(reportPath, { counts, storage: repository.storageDiagnostics() });
+      manifest = {
+        format: "mdgraph-bundle",
+        formatVersion: 1,
+        schemaVersion: repository.schemaMetadata().schemaVersion,
+        mdgraphVersion: packageVersion(),
+        createdAt,
+        visibility: "private",
+        sourceHash: source.sourceHash,
+        configHash: source.configHash,
+        provenance: {
+          command: "mdgraph bundle create --profile private",
+          gitRevision: revision,
+          gitDirty: dirty,
+          indexedAt: repository.latestIndexedAt() ?? createdAt
+        },
+        counts,
+        documents: {
+          count: source.documents.length,
+          hash: source.documentsHash
+        },
+        reports: {
+          "status-storage": {
+            path: "reports/status-storage.json",
+            sha256: fileHash(reportPath)
+          }
+        }
+      };
+    } finally {
+      repository.close();
+    }
+
+    writeJson(path.join(bundleDir, "config.json"), config);
+    const manifestPath = path.join(bundleDir, "manifest.json");
+    writeJson(manifestPath, manifest);
+    return { bundleDir, manifestPath, manifest };
+  } catch (error) {
+    fs.rmSync(bundleDir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 export function verifyGraphBundle(bundleDir: string, options: { projectRoot?: string } = {}): BundleVerificationResult {
@@ -209,8 +216,14 @@ export function verifyGraphBundle(bundleDir: string, options: { projectRoot?: st
     }
   }
 
-  if (manifest.reports) {
+  if (manifest.reports !== undefined && !isRecord(manifest.reports)) {
+    errors.push("Manifest reports must be an object.");
+  } else if (manifest.reports) {
     for (const [name, report] of Object.entries(manifest.reports)) {
+      if (!isRecord(report) || typeof report.path !== "string" || typeof report.sha256 !== "string") {
+        errors.push(`Invalid report entry for ${name}: expected path and sha256 strings.`);
+        continue;
+      }
       const reportPath = resolveBundlePath(resolvedBundleDir, report.path);
       if (!reportPath) {
         errors.push(`Invalid report path for ${name}: ${String(report.path)}.`);
@@ -218,8 +231,14 @@ export function verifyGraphBundle(bundleDir: string, options: { projectRoot?: st
       }
       if (!fs.existsSync(reportPath)) {
         errors.push(`Missing report ${name}: ${report.path}.`);
-      } else if (fileHash(reportPath) !== report.sha256) {
-        errors.push(`Report hash mismatch for ${name}.`);
+      } else {
+        try {
+          if (fileHash(reportPath) !== report.sha256) {
+            errors.push(`Report hash mismatch for ${name}.`);
+          }
+        } catch (error) {
+          errors.push(`Failed to read report ${name}: ${errorMessage(error)}`);
+        }
       }
     }
   }
@@ -296,11 +315,19 @@ function readManifest(manifestPath: string, errors: string[]): GraphBundleManife
     return undefined;
   }
   try {
-    return readJsonFile(manifestPath) as GraphBundleManifest;
+    const value = readJsonFile(manifestPath);
+    if (!isRecord(value)) {
+      throw new Error("Expected a JSON object");
+    }
+    return value as unknown as GraphBundleManifest;
   } catch (error) {
     errors.push(`Invalid manifest.json: ${errorMessage(error)}.`);
     return undefined;
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function validateManifestShape(manifest: GraphBundleManifest, errors: string[]): void {
@@ -357,9 +384,8 @@ function resolveBundlePath(bundleDir: string, relativePath: unknown): string | u
   if (typeof relativePath !== "string" || path.isAbsolute(relativePath)) {
     return undefined;
   }
-  const resolved = path.resolve(bundleDir, relativePath);
-  const relative = path.relative(bundleDir, resolved);
-  return relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? resolved : undefined;
+  const resolved = resolveInsideRoot(bundleDir, relativePath);
+  return resolved === bundleDir ? undefined : resolved;
 }
 
 function fileHash(filePath: string): string {

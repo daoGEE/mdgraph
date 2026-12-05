@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { formatAmbiguousNodeQuery } from "../query/node-resolution.js";
 import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
@@ -542,7 +543,7 @@ exportCommand
   .option("--path <path>", "Project root. Defaults to the current working directory")
   .action((options: { json?: boolean; provider: string; artifact?: string; path?: string }) => {
     if (options.provider !== "json") {
-      throw new Error(`Unsupported source bridge provider: ${options.provider}. MDGraph 1.0 supports the read-only json provider.`);
+      throw new Error(`Unsupported source bridge provider: ${options.provider}. Use the json provider for a read-only source bridge report.`);
     }
     const repository = openRepository(projectRootFromOption(options.path));
     try {
@@ -565,7 +566,7 @@ importCommand
   .option("--verify", "Verify only; required because GraphJSON merge import is not supported")
   .action((file: string, options: { json?: boolean; verify?: boolean }) => {
     if (!options.verify) {
-      throw new Error("GraphJSON import is verify-only in MDGraph 0.7. Pass --verify.");
+      throw new Error("Pass --verify to validate the GraphJSON file.");
     }
     let value: unknown;
     try {
@@ -1020,6 +1021,9 @@ function formatTrace(trace: ReturnType<typeof traceNodes>): string {
   if (!trace.found) {
     return trace.message ?? "No path found.";
   }
+  if (!trace.steps.length) {
+    return `Trace found: ${trace.from} is ${trace.to}`;
+  }
   return trace.steps
     .map((step, index) => `${index + 1}. ${formatTraceStep(step)}`)
     .join("\n");
@@ -1145,10 +1149,7 @@ function formatNodeResolution(resolution: NodeResolution, card?: KnowledgeCard):
     ].filter(Boolean).join("\n\n");
   }
   if (resolution.status === "ambiguous") {
-    const candidates = resolution.candidates
-      .map((candidate) => `- ${candidate.documentPath}#${candidate.anchor}:${candidate.line} (${candidate.heading})`)
-      .join("\n");
-    return `Ambiguous section query: ${resolution.query}\n${candidates}`;
+    return formatAmbiguousNodeQuery(resolution);
   }
   return `Node not found: ${resolution.query}`;
 }

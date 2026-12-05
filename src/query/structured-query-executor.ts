@@ -148,23 +148,31 @@ function documentComparator(orderBy: StructuredQuerySort[]): (left: GraphDocumen
   const sorts = orderBy.length ? orderBy : [{ field: "path" as const, direction: "asc" as const }];
   return (left, right) => {
     for (const sort of sorts) {
-      const comparison = documentSortValue(left, sort.field).localeCompare(documentSortValue(right, sort.field));
+      const comparison = compareSqliteText(documentSortValue(left, sort.field), documentSortValue(right, sort.field));
       if (comparison !== 0) {
         return sort.direction === "desc" ? -comparison : comparison;
       }
     }
-    return left.path.localeCompare(right.path);
+    return compareSqliteText(left.path, right.path);
   };
 }
 
-function documentSortValue(document: GraphDocument, field: StructuredQuerySort["field"]): string {
+function compareSqliteText(left: string | undefined, right: string | undefined): number {
+  if (left === right) return 0;
+  if (left === undefined) return -1;
+  if (right === undefined) return 1;
+  // SQLite's default BINARY collation orders UTF-8 bytes without locale rules.
+  return Buffer.compare(Buffer.from(left), Buffer.from(right));
+}
+
+function documentSortValue(document: GraphDocument, field: StructuredQuerySort["field"]): string | undefined {
   switch (field) {
     case "path": return document.path;
     case "title": return document.title;
     case "type": return document.type;
     case "status": return document.status;
     case "trust": return document.trustTier;
-    case "updated": return document.updatedAt ?? "";
+    case "updated": return document.updatedAt;
     case "indexed": return document.indexedAt;
   }
 }

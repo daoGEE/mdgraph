@@ -21,9 +21,12 @@ export function buildMermaidTraceExport(trace: TraceResult): MermaidTraceExport 
 }
 
 export function formatTraceMermaid(trace: TraceResult): string {
-  if (!trace.found || !trace.steps.length) {
+  if (!trace.found) {
     const message = trace.message ?? "No trace path found.";
     return [`%% ${escapeMermaidComment(message)}`, "flowchart LR"].join("\n");
+  }
+  if (!trace.steps.length) {
+    return ["flowchart LR", `  n_start["${escapeMermaidLabel(trace.from)}"]`].join("\n");
   }
   const labels = new Map<string, string>();
   for (const step of trace.steps) {
@@ -35,8 +38,8 @@ export function formatTraceMermaid(trace: TraceResult): string {
     lines.push(`  ${mermaidNodeId(nodeId)}["${escapeMermaidLabel(label)}"]`);
   }
   for (const step of trace.steps) {
-    const left = mermaidNodeId(step.fromId);
-    const right = mermaidNodeId(step.toId);
+    const left = mermaidNodeId(step.edgeFromId);
+    const right = mermaidNodeId(step.edgeToId);
     const label = `${step.edgeKind} / ${step.provenance} / ${step.confidence.toFixed(2)}`;
     lines.push(`  ${left} -- "${escapeMermaidLabel(label)}" --> ${right}`);
   }
@@ -48,7 +51,7 @@ function mermaidNodeId(id: string): string {
 }
 
 function escapeMermaidLabel(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
+  return value.replace(/#/g, "#35;").replace(/"/g, "#quot;").replace(/\r\n?|\n/g, " ");
 }
 
 function escapeMermaidComment(value: string): string {

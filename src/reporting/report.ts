@@ -121,11 +121,6 @@ export function formatReport(report: MDGraphReport): string {
 
   if (!report.indexed) {
     lines.push("Run `mdgraph index` before relying on graph health or evaluation summaries.");
-    if (report.benchmark) {
-      lines.push(formatBenchmarkReport(report.benchmark));
-    }
-    lines.push(`Trend: ${report.trend.state}.`);
-    return lines.join("\n");
   }
 
   if (report.counts) {

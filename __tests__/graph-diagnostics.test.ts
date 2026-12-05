@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runDoctor } from "../src/analysis/doctor.js";
+import { formatDoctorReport, runDoctor, type DoctorReport } from "../src/analysis/doctor.js";
 import { collectDoctorScope } from "../src/analysis/doctor-scope.js";
 import { DEFAULT_CONFIG } from "../src/config/load-config.js";
 import { openDatabase } from "../src/db/connection.js";
@@ -139,6 +139,25 @@ describe("graph diagnostics", () => {
     const report = await runDoctor(root);
 
     expect(report.summary.deadLinks).toBe(0);
+  });
+
+  it("checks reference links at their use site and resolves encoded Markdown URLs", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-reference-links-"));
+    tempDirs.push(root);
+    fs.writeFileSync(path.join(root, "README.md"), [
+      "# Project", "[Guide][manual] and [missing][broken].", "[Image](image.png?preview=.md).",
+      "", "[manual]: guide%2Emd?view=1#intro", "[broken]: absent.md"
+    ].join("\n"));
+    fs.writeFileSync(path.join(root, "guide.md"), "# Intro\n");
+    await indexProject(root);
+    const report = await runDoctor(root);
+    expect(report.deadLinks).toEqual([{ documentPath: "README.md", line: 2, target: "absent.md", kind: "markdown" }]);
+    const repository = new GraphRepository(openDatabase(root));
+    try {
+      expect(repository.allEdges().filter((edge) => edge.kind === "LINKS_TO")).toHaveLength(1);
+    } finally {
+      repository.close();
+    }
   });
 
   it("reports front matter diagnostics as typed warnings", async () => {
@@ -472,6 +491,177 @@ describe("graph diagnostics", () => {
 
     expect(report.summary.possibleContradictions).toBe(1);
     expect(report.possibleContradictions.map((issue) => issue.entity.name)).toEqual(["SharedThing"]);
+  });
+
+  it("checks Unicode Markdown changes relative to the indexed Git subdirectory", async () => {
+    const worktree = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-doctor-git-paths-"));
+    tempDirs.push(worktree);
+    runGit(worktree, ["init"]);
+    runGit(worktree, ["config", "user.email", "test@example.com"]);
+    runGit(worktree, ["config", "user.name", "Test User"]);
+    runGit(worktree, ["config", "core.quotePath", "true"]);
+    const root = path.join(worktree, "project");
+    fs.mkdirSync(root);
+    fs.writeFileSync(path.join(root, "旧名称.md"), "# Renamed document\n");
+    fs.writeFileSync(path.join(root, "使用说明.md"), "# Guide\n");
+    runGit(worktree, ["add", "."]);
+    runGit(worktree, ["commit", "-m", "Initial documents"]);
+    runGit(root, ["mv", "旧名称.md", "新名称.md"]);
+    fs.appendFileSync(path.join(root, "使用说明.md"), "\nSee [Broken](missing.md).\n");
+    fs.writeFileSync(path.join(root, "新文档.md"), "# New document\n");
+    fs.writeFileSync(path.join(worktree, "其他项目.md"), "# Outside project\n");
+
+    const changed = collectDoctorScope(root, { mode: "changed" });
+    expect(changed.changedPaths).toEqual(["使用说明.md", "新名称.md"]);
+    expect(changed.untrackedPaths).toEqual(["新文档.md"]);
+    expect(changed.renamedPaths).toEqual([{ from: "旧名称.md", to: "新名称.md" }]);
+
+    runGit(root, ["add", "使用说明.md", "新文档.md"]);
+    runGit(root, ["commit", "-m", "Update documents"]);
+    const since = collectDoctorScope(root, { mode: "since", baseRef: "HEAD~1" });
+    expect(since.changedPaths).toEqual(["使用说明.md", "新名称.md", "新文档.md"]);
+    expect(since.renamedPaths).toEqual(changed.renamedPaths);
+    await indexProject(root);
+    const report = await runDoctor(root, { scope: since });
+    expect(report.warnings).toContainEqual(expect.objectContaining({
+      code: "link.dead",
+      affectedNodes: [expect.objectContaining({ path: "使用说明.md" })]
+    }));
+  });
+
+  it("checks staged and unstaged project files before the first Git commit", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-doctor-first-commit-"));
+    tempDirs.push(root);
+    runGit(root, ["init"]);
+    fs.writeFileSync(path.join(root, "staged.md"), "# Staged\n");
+    fs.writeFileSync(path.join(root, "untracked.md"), "# Untracked\n");
+    runGit(root, ["add", "staged.md"]);
+
+    expect(collectDoctorScope(root, { mode: "changed" })).toMatchObject({
+      changedPaths: ["staged.md"],
+      untrackedPaths: ["untracked.md"]
+    });
+  });
+
+  it("reports duplicate identities and all ambiguous references without dead or stale duplicates", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-doctor-ambiguous-"));
+    tempDirs.push(root);
+    const candidatePaths = ["first.md", "second.md"];
+    const candidate = (id: string, title: string, other: string) => [
+      "---",
+      `id: ${id}`,
+      "---",
+      `# ${title}`,
+      "",
+      "## Details",
+      "",
+      `[Other](./${other}#details) [Usage](./guide.md)`
+    ].join("\n");
+    const guide = (id: string) => [
+      "---",
+      `depends_on: [${id}]`,
+      `supersedes: [${id}]`,
+      `deprecated_by: [${id}]`,
+      "---",
+      "# Guide",
+      "",
+      `[[${id}#details]] [Details](${id}#details) [Exact](./first.md#details)`
+    ].join("\n");
+    fs.writeFileSync(path.join(root, "first.md"), candidate("shared", "First", "second.md"));
+    fs.writeFileSync(path.join(root, "second.md"), candidate("shared", "Second", "first.md"));
+    fs.writeFileSync(path.join(root, "guide.md"), guide("shared"));
+    runGit(root, ["init"]);
+    runGit(root, ["config", "user.email", "test@example.com"]);
+    runGit(root, ["config", "user.name", "Test User"]);
+    runGit(root, ["add", "."]);
+    runGit(root, ["commit", "-m", "Initial documents"]);
+    fs.appendFileSync(path.join(root, "second.md"), "\nAdditional details.\n");
+    await indexProject(root);
+
+    const doctorCommand = (...args: string[]) => {
+      const result = spawnSync(process.execPath, [path.resolve("dist/bin/mdgraph.js"), "doctor", "--path", root, "--json", ...args], { encoding: "utf8" });
+      return { result, report: JSON.parse(result.stdout) as DoctorReport };
+    };
+    const { result, report } = doctorCommand("--changed", "--strict");
+    expect(result.status).toBe(1);
+    expect(report.scope.changedPaths).toEqual(["second.md"]);
+    expect(report.summary).toMatchObject({ duplicateDocumentIdentities: 1, ambiguousReferences: 5, deadLinks: 0, staleIndex: 0 });
+    expect(report.warnings).toContainEqual(expect.objectContaining({
+      code: "document.duplicate_identity",
+      severity: "warn",
+      evidence: { declaredId: "shared", paths: candidatePaths }
+    }));
+    const ambiguous = report.warnings.filter((warning) => warning.code === "link.ambiguous");
+    expect(ambiguous.map((warning) => warning.evidence.kind).sort()).toEqual([
+      "depends_on", "deprecated_by", "markdown", "supersedes", "wikilink"
+    ]);
+    expect(ambiguous).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({
+      evidence: expect.objectContaining({ documentPath: "guide.md", candidatePaths }),
+      remediation: expect.stringContaining("exact relative path")
+    })));
+    expect(doctorCommand("--changed", "--fail-on", "error").result.status).toBe(0);
+    expect(doctorCommand("--changed", "--fail-on", "warn").result.status).toBe(1);
+    expect(formatDoctorReport(await runDoctor(root))).toContain("Change the reference to the intended document's exact relative path");
+
+    fs.appendFileSync(path.join(root, "second.md"), "\nUnindexed revision.\n");
+    const stale = await runDoctor(root);
+    expect(stale.staleIndex.issues).toMatchObject([{ path: "second.md", reason: "modified" }]);
+    expect(stale.summary).toMatchObject({ duplicateDocumentIdentities: 1, ambiguousReferences: 5, deadLinks: 0, staleIndex: 1 });
+
+    fs.writeFileSync(path.join(root, "first.md"), candidate("first-id", "First", "second.md"));
+    fs.writeFileSync(path.join(root, "second.md"), candidate("second-id", "Second", "first.md"));
+    fs.writeFileSync(path.join(root, "guide.md"), guide("./first.md"));
+    await indexProject(root);
+    const repaired = await runDoctor(root);
+    expect(repaired.staleIndex.stale).toBe(false);
+    expect(repaired.deadLinks).toEqual([]);
+    expect(repaired.warnings.map((warning) => warning.code)).not.toEqual(expect.arrayContaining(["link.ambiguous"]));
+    expect(repaired.warnings.map((warning) => warning.code)).not.toEqual(expect.arrayContaining(["document.duplicate_identity"]));
+  }, 30_000);
+
+  it("uses indexed candidates for parse failures without misreporting stale peers or dead anchors", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-doctor-retained-"));
+    tempDirs.push(root);
+    const firstPath = path.join(root, "first.md");
+    const first = "---\nid: shared\n---\n# First\n\n## Details\n";
+    fs.writeFileSync(firstPath, first);
+    await indexProject(root);
+
+    fs.writeFileSync(firstPath, Array.from({ length: 10_001 }, (_, index) => `# Heading ${index}`).join("\n"));
+    fs.writeFileSync(path.join(root, "second.md"), "---\nid: shared\n---\n# Second\n");
+    fs.writeFileSync(path.join(root, "guide.md"), "# Guide\n\n[[shared]] [Exact](./first.md#details)\n");
+    expect(await indexProject(root)).toMatchObject({ skipped: 1, changed: 2 });
+
+    const partial = await runDoctor(root);
+    expect(partial.staleIndex.issues).toEqual([]);
+    expect(partial.deadLinks).toEqual([]);
+    expect(partial.warnings).toContainEqual(expect.objectContaining({
+      code: "document.parse_failed",
+      evidence: expect.objectContaining({ documentPath: "first.md" })
+    }));
+    for (const code of ["document.duplicate_identity", "link.ambiguous"]) {
+      expect(partial.warnings).toContainEqual(expect.objectContaining({
+        code,
+        evidence: expect.objectContaining({ retainedCandidatePaths: ["first.md"] })
+      }));
+    }
+
+    fs.writeFileSync(firstPath, first);
+    expect(await runDoctor(root)).toMatchObject({
+      staleIndex: { issues: [expect.objectContaining({ path: "first.md", reason: "id_changed" })] }
+    });
+    expect(await indexProject(root)).toMatchObject({ skipped: 0, changed: 1 });
+    const recovered = await runDoctor(root);
+    expect(recovered.summary).toMatchObject({ staleIndex: 0, duplicateDocumentIdentities: 1, ambiguousReferences: 1, deadLinks: 0 });
+    expect(recovered.warnings.some((warning) => warning.evidence.retainedCandidatePaths)).toBe(false);
+
+    fs.unlinkSync(firstPath);
+    expect(await indexProject(root)).toMatchObject({ deleted: 1, changed: 1 });
+    const deleted = await runDoctor(root);
+    expect(deleted.staleIndex.stale).toBe(false);
+    expect(deleted.summary.ambiguousReferences).toBeUndefined();
+    expect(deleted.summary.duplicateDocumentIdentities).toBeUndefined();
+    expect(deleted.deadLinks).toMatchObject([{ target: "./first.md#details" }]);
   });
 
   it("rejects doctor --since refs that look like Git options", () => {

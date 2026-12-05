@@ -628,7 +628,7 @@ function resolveExpected(repository: GraphRepository, values: string[], expected
 }
 
 function observedEdgeKinds(repository: GraphRepository, trace: TraceResult | undefined): EdgeKind[] {
-  const graphEdgeKinds = repository.storageDiagnostics().edgeKinds.map((item) => item.kind);
+  const graphEdgeKinds = repository.edgeKindStats().map((item) => item.kind);
   const traceEdgeKinds = trace?.steps.map((step) => step.edgeKind) ?? [];
   return unique([...graphEdgeKinds, ...traceEdgeKinds]);
 }

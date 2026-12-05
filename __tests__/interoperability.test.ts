@@ -112,6 +112,7 @@ describe("interoperability exports", () => {
   it("exports deterministic Mermaid trace diagrams and no-path comments", async () => {
     const root = makeTempRoot("mdgraph-mermaid-");
     createFixtureDocs(root);
+    fs.writeFileSync(path.join(root, "docs", "quoted.md"), '# A "quoted" label\n');
     await indexProject(root);
 
     const repository = new GraphRepository(openExistingDatabase(root));
@@ -124,6 +125,19 @@ describe("interoperability exports", () => {
       expect(exportResult.diagram).toContain("REFERENCES /");
       expect(exportResult.diagram).toContain("AuthService");
       expect(formatTraceMermaid(trace)).toBe(exportResult.diagram);
+
+      const reverse = trace.steps.find((step) => step.traversalDirection === "reverse");
+      expect(reverse).toBeDefined();
+      const from = `n_${reverse!.edgeFromId.replace(":", "_")}`;
+      const to = `n_${reverse!.edgeToId.replace(":", "_")}`;
+      const label = `${reverse!.edgeKind} / ${reverse!.provenance} / ${reverse!.confidence.toFixed(2)}`;
+      expect(exportResult.diagram).toContain(`${from} -- "${label}" --> ${to}`);
+
+      const sameNode = traceNodes(repository, "docs/quoted.md", "docs/quoted.md");
+      expect(buildMermaidTraceExport(sameNode)).toMatchObject({
+        found: true,
+        diagram: 'flowchart LR\n  n_start["A #quot;quoted#quot; label"]'
+      });
 
       const missing = traceNodes(repository, "AuthService", "MissingNode", 1);
       const missingDiagram = formatTraceMermaid(missing);
@@ -162,7 +176,8 @@ describe("interoperability exports", () => {
     const artifactPath = path.join(root, "source-bridge.json");
     fs.writeFileSync(artifactPath, JSON.stringify({
       files: [
-        { path: "src/auth/AuthService.ts", symbols: [{ name: "AuthService", kind: "class" }] }
+        null,
+        { path: "src/auth/AuthService.ts", symbols: [null, { name: "AuthService", kind: "class" }] }
       ]
     }), "utf8");
 
@@ -178,6 +193,10 @@ describe("interoperability exports", () => {
       const invalid = buildSourceBridgeReport(repository, { artifact: invalidArtifact });
       expect(invalid.status).toBe("unsupported");
       expect(invalid.reason).toContain("could not be parsed");
+
+      fs.writeFileSync(invalidArtifact, '{"files":{}}', "utf8");
+      const invalidShape = buildSourceBridgeReport(repository, { artifact: invalidArtifact });
+      expect(invalidShape).toMatchObject({ status: "unsupported", reason: expect.stringContaining("files to be an array") });
 
       const deepArtifactPath = path.join(root, "deep-source-bridge.json");
       fs.writeFileSync(deepArtifactPath, nestedJson(130), "utf8");

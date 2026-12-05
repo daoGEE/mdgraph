@@ -8,15 +8,31 @@ export interface ResolvedReference {
   sectionId?: string;
 }
 
+export type ReferenceResolution =
+  | { status: "resolved"; reference: ResolvedReference }
+  | { status: "ambiguous"; paths: string[] }
+  | { status: "missing" };
+
+export type LinkDocument = Pick<ParsedDocument, "id" | "relativePath" | "title" | "frontmatter" | "sections">;
+
 export class LinkResolver {
-  private readonly documentAliases = new Map<string, ParsedDocument>();
-  private readonly ambiguousAliases = new Set<string>();
+  private readonly documentsByPath = new Map<string, LinkDocument>();
+  private readonly documentsByDeclaredId = new Map<string, string[]>();
+  private readonly documentAliases = new Map<string, LinkDocument>();
+  private readonly ambiguousAliases = new Map<string, string[]>();
   private readonly sectionsByDocumentAndAnchor = new Map<string, string>();
 
-  constructor(documents: ParsedDocument[]) {
-    const aliases = new Map<string, ParsedDocument[]>();
+  constructor(documents: readonly LinkDocument[]) {
+    const aliases = new Map<string, LinkDocument[]>();
 
     for (const document of documents) {
+      this.documentsByPath.set(normalizeExactPath(document.relativePath), document);
+      if (document.frontmatter.id) {
+        const key = document.frontmatter.id.toLowerCase();
+        const paths = this.documentsByDeclaredId.get(key) ?? [];
+        paths.push(document.relativePath);
+        this.documentsByDeclaredId.set(key, paths);
+      }
       for (const alias of new Set(documentAliases(document))) {
         const candidates = aliases.get(alias) ?? [];
         candidates.push(document);
@@ -29,51 +45,80 @@ export class LinkResolver {
     }
 
     for (const [alias, candidates] of aliases) {
-      const uniqueCandidates = [...new Map(candidates.map((document) => [document.id, document])).values()];
+      const uniqueCandidates = [...new Map(candidates.map((document) => [document.relativePath, document])).values()];
       if (uniqueCandidates.length === 1) {
         this.documentAliases.set(alias, uniqueCandidates[0]);
       } else {
-        this.ambiguousAliases.add(alias);
+        this.ambiguousAliases.set(alias, uniqueCandidates.map((document) => document.relativePath).sort());
       }
     }
   }
 
   resolveDocumentRef(reference: string, fromDocument?: ParsedDocument, anchor?: string): ResolvedReference | undefined {
+    const result = this.resolveDocumentRefDetails(reference, fromDocument, anchor);
+    return result.status === "resolved" ? result.reference : undefined;
+  }
+
+  resolveDocumentRefDetails(reference: string, fromDocument?: ParsedDocument, anchor?: string): ReferenceResolution {
     const parsedReference = splitReferenceAnchor(reference, anchor);
-    const portableReference = normalizePath(parsedReference.reference);
+    const portableReference = normalizePath(parsedReference.reference).trim();
     const normalizedReference = normalizeReference(portableReference);
     if (!normalizedReference && !(fromDocument && parsedReference.anchor)) {
-      return undefined;
+      return { status: "missing" };
     }
 
-    const joinedReference = fromDocument && normalizedReference && isRelativeMarkdownPath(portableReference)
-      ? normalizeReference(path.posix.normalize(path.posix.join(path.posix.dirname(fromDocument.relativePath), portableReference)))
-      : normalizedReference;
+    const relativeReference = fromDocument && normalizedReference && isRelativeMarkdownPath(portableReference)
+      ? path.posix.normalize(path.posix.join(path.posix.dirname(fromDocument.relativePath), portableReference))
+      : portableReference;
+    const exactDocument = stripMarkdownExtension(portableReference) !== portableReference
+      ? this.documentsByPath.get(normalizeExactPath(relativeReference)) ?? this.documentsByPath.get(normalizeExactPath(portableReference))
+      : undefined;
+    const declaredPaths = this.documentsByDeclaredId.get(parsedReference.reference.trim().toLowerCase());
+    if (!exactDocument && declaredPaths && declaredPaths.length > 1) {
+      return { status: "ambiguous", paths: [...declaredPaths].sort() };
+    }
+    const joinedReference = normalizeReference(relativeReference);
+    const alias = this.documentAliases.has(joinedReference) || this.ambiguousAliases.has(joinedReference)
+      ? joinedReference
+      : stripMarkdownExtension(joinedReference);
 
-    const document = joinedReference
-      ? this.resolveAlias(joinedReference) ?? this.resolveAlias(stripMarkdownExtension(joinedReference))
-      : fromDocument;
+    const document = exactDocument ?? (joinedReference
+      ? this.documentAliases.get(alias)
+      : fromDocument);
     if (!document) {
-      return undefined;
+      const paths = this.ambiguousAliases.get(alias);
+      return paths ? { status: "ambiguous", paths: [...paths] } : { status: "missing" };
     }
 
     const sectionId = parsedReference.anchor ? this.resolveSectionAnchor(document.id, parsedReference.anchor) : undefined;
     if (parsedReference.anchor && !sectionId) {
-      return undefined;
+      return { status: "missing" };
     }
-    return { nodeId: sectionId ?? document.id, documentId: document.id, sectionId };
+    return { status: "resolved", reference: { nodeId: sectionId ?? document.id, documentId: document.id, sectionId } };
   }
 
   resolveMarkdownUrl(url: string, fromDocument: ParsedDocument): ResolvedReference | undefined {
-    if (/^(?:https?:|mailto:)/i.test(url)) {
-      return undefined;
+    const result = this.resolveMarkdownUrlDetails(url, fromDocument);
+    return result.status === "resolved" ? result.reference : undefined;
+  }
+
+  resolveMarkdownUrlDetails(url: string, fromDocument: ParsedDocument): ReferenceResolution {
+    const target = parseLocalMarkdownUrl(url);
+    if (!target) return { status: "missing" };
+    let result: ReferenceResolution = target.pathname
+      ? this.resolveDocumentRefDetails(target.pathname, fromDocument, "")
+      : { status: "resolved", reference: { nodeId: fromDocument.id, documentId: fromDocument.id } };
+    if (result.status === "missing" && target.pathname !== target.rawPathname) {
+      result = this.resolveDocumentRefDetails(target.rawPathname, fromDocument, "");
     }
-    const [targetPath, rawAnchor] = url.split("#");
-    if (!targetPath && rawAnchor) {
-      const sectionId = this.resolveSectionAnchor(fromDocument.id, rawAnchor);
-      return sectionId ? { nodeId: sectionId, documentId: fromDocument.id, sectionId } : undefined;
-    }
-    return this.resolveDocumentRef(targetPath, fromDocument, rawAnchor);
+    if (result.status !== "resolved" || !target.fragment) return result;
+
+    const { documentId } = result.reference;
+    const sectionId = this.resolveSectionAnchor(documentId, target.fragment)
+      ?? this.resolveSectionAnchor(documentId, target.rawFragment ?? "");
+    return sectionId
+      ? { status: "resolved", reference: { nodeId: sectionId, documentId, sectionId } }
+      : { status: "missing" };
   }
 
   private addSectionAnchor(documentId: string, anchor: string, sectionId: string, canonical: boolean): void {
@@ -87,15 +132,32 @@ export class LinkResolver {
     return this.sectionsByDocumentAndAnchor.get(`${documentId}:${slugifyHeading(anchor)}`);
   }
 
-  private resolveAlias(alias: string): ParsedDocument | undefined {
-    if (this.ambiguousAliases.has(alias)) {
-      return undefined;
-    }
-    return this.documentAliases.get(alias);
+}
+
+export function parseLocalMarkdownUrl(url: string) {
+  if (!url || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url)) return undefined;
+
+  const fragmentIndex = url.indexOf("#");
+  const beforeFragment = fragmentIndex < 0 ? url : url.slice(0, fragmentIndex);
+  const rawPathname = beforeFragment.split("?", 1)[0];
+  const rawFragment = fragmentIndex < 0 ? undefined : url.slice(fragmentIndex + 1);
+  return {
+    pathname: decodeUrlPart(rawPathname),
+    fragment: rawFragment === undefined ? undefined : decodeUrlPart(rawFragment),
+    rawPathname,
+    rawFragment
+  };
+}
+
+function decodeUrlPart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
   }
 }
 
-function documentAliases(document: ParsedDocument): string[] {
+function documentAliases(document: LinkDocument): string[] {
   const withoutExtension = stripMarkdownExtension(document.relativePath);
   const basename = path.posix.basename(withoutExtension);
   return [
@@ -110,7 +172,15 @@ function documentAliases(document: ParsedDocument): string[] {
 }
 
 function normalizeReference(value: string): string {
-  return stripMarkdownExtension(normalizePath(value).trim().replace(/^\.\//, "")).toLowerCase();
+  return stripMarkdownExtension(normalizeDocumentPath(value));
+}
+
+function normalizeDocumentPath(value: string): string {
+  return normalizeExactPath(value).toLowerCase();
+}
+
+function normalizeExactPath(value: string): string {
+  return normalizePath(value).trim().replace(/^\.\//, "");
 }
 
 function splitReferenceAnchor(reference: string, anchor?: string): { reference: string; anchor?: string } {

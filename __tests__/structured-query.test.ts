@@ -149,6 +149,28 @@ describe("structured query execution", () => {
     }
   });
 
+  it("orders and limits the same results with or without a health predicate", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-query-collation-"));
+    tempDirs.push(root);
+    for (const [name, title] of [["beta", "éclair"], ["alpha", "Zulu"], ["gamma", "apple"]]) {
+      writeDocument(root, `docs/${name}.md`, "2026-06-01T00:00:00.000Z", `# ${title}\n`);
+    }
+    await indexProject(root);
+    const repository = new GraphRepository(openDatabase(root));
+    try {
+      const byTitle = "ORDER BY title ASC LIMIT 2";
+      const metadata = await executeStructuredQuery(repository, root, `path ~ docs ${byTitle}`);
+      const hybrid = await executeStructuredQuery(
+        repository, root, `path ~ docs AND (health = orphan OR NOT health = orphan) ${byTitle}`
+      );
+      expect(metadata.items.map((item) => item.document.title)).toEqual(["Zulu", "apple"]);
+      expect(hybrid.items.map((item) => item.document.path)).toEqual(metadata.items.map((item) => item.document.path));
+      expect(hybrid.total).toBe(metadata.total);
+    } finally {
+      repository.close();
+    }
+  });
+
   it("refuses doctor-derived health predicates when the index is stale", async () => {
     const root = await structuredFixture();
     fs.appendFileSync(path.join(root, "docs", "runbooks", "auth.md"), "\nChanged after indexing.\n", "utf8");

@@ -3,8 +3,10 @@ import path from "node:path";
 import { loadConfig } from "../config/load-config.js";
 import { openDatabase } from "../db/connection.js";
 import { GraphRepository, type DefinitionCollision, type DocumentLinkStats, type StorageDiagnostics } from "../db/repositories.js";
+import { resolveDocumentIdentities } from "../parser/document-identities.js";
 import { parseMarkdownDocument } from "../parser/markdown-parser.js";
-import { LinkResolver } from "../resolution/link-resolver.js";
+import { LinkResolver, parseLocalMarkdownUrl } from "../resolution/link-resolver.js";
+import { readRetainedLinkDocuments } from "../resolution/retained-link-documents.js";
 import { scanMarkdownFiles } from "../scanner/file-scanner.js";
 import type { FrontmatterDiagnostic, GraphDocument, ParsedDocument, SourceRef } from "../types.js";
 import { scanContentRiskLines } from "../utils/content-risk.js";
@@ -109,11 +111,13 @@ export interface DoctorWarning {
 export const DOCTOR_WARNING_CODES = [
   "index.stale",
   "link.dead",
+  "link.ambiguous",
   "source_ref.missing",
   "definition.missing",
   "definition.duplicate",
   "content.risk",
   "document.orphan",
+  "document.duplicate_identity",
   "document.deleted",
   "document.weakly_linked",
   "document.deprecated_referenced",
@@ -217,6 +221,8 @@ export interface DoctorReport {
     possibleContradictions: number;
     contentRisks: number;
     staleIndex: number;
+    duplicateDocumentIdentities?: number;
+    ambiguousReferences?: number;
   };
   staleIndex: StaleIndexReport;
   orphanDocs: GraphDocument[];
@@ -254,16 +260,29 @@ export async function runDoctor(projectRoot: string, options: DoctorOptions = {}
   const scope = options.scope ?? allDoctorScope();
   const config = loadConfig(projectRoot);
   const files = await scanMarkdownFiles(projectRoot, config);
-  const { parsedDocuments, parseFailures, scannedPaths } = parseDoctorDocuments(projectRoot, files);
-  const resolver = new LinkResolver(parsedDocuments);
+  const { parsedDocuments: scannedDocuments, parseFailures, scannedPaths } = parseDoctorDocuments(projectRoot, files);
   const repository = new GraphRepository(openDatabase(projectRoot, { createIfMissing: false, applySchema: options.applySchema ?? true }));
 
   try {
+    const retained = readRetainedLinkDocuments(repository, new Set(parseFailures.map((issue) => issue.documentPath)));
+    const retainedPaths = new Set(retained.map((document) => document.relativePath));
+    const { documents: parsedDocuments, collisions } = resolveDocumentIdentities(scannedDocuments, retained);
+    const resolver = new LinkResolver([...parsedDocuments, ...retained]);
     const scopePaths = buildScopePathSet(scope, parsedDocuments, repository);
+    const inScope = (filePath: string) => pathInScope(filePath, scope, scopePaths);
+    const duplicateIdentityWarnings = collisions
+      .filter((collision) => collision.paths.some(inScope))
+      .map((collision) => withRetainedCandidates(duplicateDocumentIdentityWarning(collision), collision.paths, retainedPaths));
+    const { deadLinks, ambiguityWarnings } = inspectDocumentReferences(parsedDocuments, resolver, inScope, retainedPaths);
+    const identityWarnings = [...duplicateIdentityWarnings, ...ambiguityWarnings];
+    const identitySummary = {
+      ...(duplicateIdentityWarnings.length ? { duplicateDocumentIdentities: duplicateIdentityWarnings.length } : {}),
+      ...(ambiguityWarnings.length ? { ambiguousReferences: ambiguityWarnings.length } : {})
+    };
     const storageHealth = storageHealthForScope(buildStorageHealth(repository.storageDiagnostics(), repository.counts().chunks), scope);
     const staleIndex = scopedStaleIndex(detectStaleIndex(parsedDocuments, repository.documentHashes(), scannedPaths), scope, scopePaths);
     if (staleIndex.stale) {
-      return staleDoctorReport(projectRoot, scopedDocumentCount(parsedDocuments, scope, scopePaths), staleIndex, scope, storageHealth, parseFailures);
+      return staleDoctorReport(projectRoot, scopedDocumentCount(parsedDocuments, scope, scopePaths), staleIndex, scope, storageHealth, parseFailures, identityWarnings, identitySummary);
     }
 
     const stats = repository.documentLinkStats();
@@ -278,14 +297,6 @@ export async function runDoctor(projectRoot: string, options: DoctorOptions = {}
     const missingDefinitions = scopedStats
       .filter(shouldRequireDefinitions)
       .map((item) => ({ document: item.document }));
-    const deadLinks = scopedParsedDocuments.flatMap((document) => [
-      ...document.markdownLinks
-        .filter((link) => isLocalDocumentLink(link.url) && !resolver.resolveMarkdownUrl(link.url, document))
-        .map((link) => ({ documentPath: document.relativePath, line: link.line, target: link.url, kind: "markdown" as const })),
-      ...document.wikiLinks
-        .filter((link) => !resolver.resolveDocumentRef(link.target, document, link.anchor))
-        .map((link) => ({ documentPath: document.relativePath, line: link.line, target: link.raw, kind: "wikilink" as const }))
-    ]);
     const sourceRefDocumentPaths = sourceRefDocumentPathMap(parsedDocuments);
     const staleSourceRefs = repository.allSourceRefs()
       .map((sourceRef) => staleSourceRefIssue(projectRoot, sourceRef, sourceRefDocumentPaths.get(sourceRef.normalizedPath) ?? []))
@@ -320,6 +331,7 @@ export async function runDoctor(projectRoot: string, options: DoctorOptions = {}
       missingDecisionLinks,
       scope,
       parseFailures,
+      identityWarnings,
       storageWarnings: storageHealth.warnings
     });
 
@@ -335,7 +347,8 @@ export async function runDoctor(projectRoot: string, options: DoctorOptions = {}
         weaklyLinkedDocs: weaklyLinkedDocs.length,
         possibleContradictions: possibleContradictions.length,
         contentRisks: contentRisks.length,
-        staleIndex: 0
+        staleIndex: 0,
+        ...identitySummary
       },
       staleIndex,
       orphanDocs,
@@ -368,6 +381,8 @@ export function formatDoctorReport(report: DoctorReport): string {
     `Possible contradictions: ${report.summary.possibleContradictions}`,
     `Content risks: ${report.summary.contentRisks}`,
     `Stale index: ${report.summary.staleIndex}`,
+    ...(report.summary.duplicateDocumentIdentities ? [`Duplicate document identities: ${report.summary.duplicateDocumentIdentities}`] : []),
+    ...(report.summary.ambiguousReferences ? [`Ambiguous references: ${report.summary.ambiguousReferences}`] : []),
     `Warnings: ${report.warnings.length}`
   ];
 
@@ -451,7 +466,6 @@ function detectStaleIndex(
   currentPaths = new Set(parsedDocuments.map((document) => document.relativePath))
 ): StaleIndexReport {
   const issues: StaleIndexIssue[] = [];
-  const currentByPath = new Map(parsedDocuments.map((document) => [document.relativePath, document]));
 
   for (const document of parsedDocuments) {
     const existing = indexed.get(document.relativePath);
@@ -504,7 +518,9 @@ function staleDoctorReport(
   staleIndex: StaleIndexReport,
   scope: DoctorScope,
   storage: DoctorStorageHealth,
-  parseFailures: ParseFailureIssue[]
+  parseFailures: ParseFailureIssue[],
+  identityWarnings: DoctorWarning[],
+  identitySummary: Pick<DoctorReport["summary"], "duplicateDocumentIdentities" | "ambiguousReferences">
 ): DoctorReport {
   return {
     projectRoot,
@@ -518,7 +534,8 @@ function staleDoctorReport(
       weaklyLinkedDocs: 0,
       possibleContradictions: 0,
       contentRisks: 0,
-      staleIndex: staleIndex.issues.length
+      staleIndex: staleIndex.issues.length,
+      ...identitySummary
     },
     staleIndex,
     orphanDocs: [],
@@ -529,7 +546,7 @@ function staleDoctorReport(
     possibleContradictions: [],
     contentRisks: [],
     frontmatterDiagnostics: [],
-    warnings: sortWarnings([...staleIndexWarnings(staleIndex), ...parseFailures.map(parseFailureWarning)]),
+    warnings: sortWarnings([...staleIndexWarnings(staleIndex), ...parseFailures.map(parseFailureWarning), ...identityWarnings]),
     health: buildEmptyDoctorHealth(storage)
   };
 }
@@ -550,11 +567,13 @@ function buildDoctorWarnings(input: {
   missingDecisionLinks: MissingDecisionLinkIssue[];
   scope: DoctorScope;
   parseFailures: ParseFailureIssue[];
+  identityWarnings: DoctorWarning[];
   storageWarnings: StorageWarningIssue[];
 }): DoctorWarning[] {
   return sortWarnings([
     ...staleIndexWarnings(input.staleIndex),
     ...input.parseFailures.map(parseFailureWarning),
+    ...input.identityWarnings,
     ...input.frontmatterDiagnostics.map(frontmatterDiagnosticWarning),
     ...deletedDocumentWarnings(input.scope),
     ...input.tagConventionIssues.map(tagConventionWarning),
@@ -1180,8 +1199,96 @@ function shouldRequireDefinitions(item: DocumentLinkStats): boolean {
   return docsThatShouldDefine.has(item.document.type) && item.definitionEdges === 0;
 }
 
+function duplicateDocumentIdentityWarning(collision: { declaredId?: string; paths: string[] }): DoctorWarning {
+  const { declaredId, paths } = collision;
+  return {
+    code: "document.duplicate_identity",
+    severity: "warn",
+    message: declaredId === undefined
+      ? `Documents share a path-based identity: ${paths.join(", ")}`
+      : `Document identity ${JSON.stringify(declaredId)} matches multiple documents: ${paths.join(", ")}`,
+    evidence: { ...(declaredId === undefined ? {} : { declaredId }), paths },
+    affectedNodes: paths.map((filePath) => ({ kind: "document", path: filePath })),
+    remediation: "Set a distinct front matter id on each conflicting document, update references to use exact file paths or the unique IDs, then run mdgraph index."
+  };
+}
+
+function inspectDocumentReferences(
+  documents: ParsedDocument[],
+  resolver: LinkResolver,
+  inScope: (documentPath: string) => boolean,
+  retainedPaths: ReadonlySet<string>
+): { deadLinks: DeadLinkIssue[]; ambiguityWarnings: DoctorWarning[] } {
+  const deadLinks: DeadLinkIssue[] = [];
+  const ambiguityWarnings: DoctorWarning[] = [];
+  for (const document of documents) {
+    const documentPath = document.relativePath;
+    const scoped = inScope(documentPath);
+    const recordAmbiguity = (
+      kind: DeadLinkIssue["kind"] | "depends_on" | "supersedes" | "deprecated_by",
+      target: string,
+      candidatePaths: string[],
+      line?: number
+    ) => {
+      if (!scoped && !candidatePaths.some(inScope)) return;
+      const location = line === undefined ? documentPath : `${documentPath}:${line}`;
+      ambiguityWarnings.push(withRetainedCandidates({
+        code: "link.ambiguous",
+        severity: "warn",
+        message: `Ambiguous ${kind} reference ${JSON.stringify(target)} in ${location}; matches ${candidatePaths.join(", ")}.`,
+        evidence: { documentPath, line, target, kind, candidatePaths },
+        affectedNodes: [
+          parsedDocumentNode(document, line),
+          ...candidatePaths.map((filePath) => ({ kind: "document", path: filePath }))
+        ],
+        remediation: "Change the reference to the intended document's exact relative path, preserving any heading anchor, then run mdgraph index."
+      }, candidatePaths, retainedPaths));
+    };
+    for (const link of document.markdownLinks) {
+      const result = resolver.resolveMarkdownUrlDetails(link.url, document);
+      if (result.status === "ambiguous") {
+        recordAmbiguity("markdown", link.url, result.paths, link.line);
+      } else if (scoped && result.status === "missing" && isLocalDocumentLink(link.url)) {
+        deadLinks.push({ documentPath, line: link.line, target: link.url, kind: "markdown" });
+      }
+    }
+    for (const link of document.wikiLinks) {
+      const result = resolver.resolveDocumentRefDetails(link.target, document, link.anchor);
+      if (result.status === "ambiguous") {
+        recordAmbiguity("wikilink", link.raw, result.paths, link.line);
+      } else if (scoped && result.status === "missing") {
+        deadLinks.push({ documentPath, line: link.line, target: link.raw, kind: "wikilink" });
+      }
+    }
+    for (const kind of ["depends_on", "supersedes", "deprecated_by"] as const) {
+      for (const target of document.frontmatter[kind] ?? []) {
+        const result = resolver.resolveDocumentRefDetails(target, document);
+        if (result.status === "ambiguous") recordAmbiguity(kind, target, result.paths);
+      }
+    }
+  }
+  return { deadLinks, ambiguityWarnings };
+}
+
+function withRetainedCandidates(
+  warning: DoctorWarning,
+  candidatePaths: string[],
+  retainedPaths: ReadonlySet<string>
+): DoctorWarning {
+  const retainedCandidatePaths = candidatePaths.filter((candidate) => retainedPaths.has(candidate));
+  if (!retainedCandidatePaths.length) return warning;
+  return {
+    ...warning,
+    message: `${warning.message} Last indexed candidates: ${retainedCandidatePaths.join(", ")}.`,
+    evidence: { ...warning.evidence, retainedCandidatePaths },
+    remediation: `Repair the Markdown parse failures first. ${warning.remediation}`
+  };
+}
+
 function isLocalDocumentLink(url: string): boolean {
-  return !/^(?:https?:|mailto:|#)/i.test(url) && /(?:\.mdx?|#)/i.test(url);
+  const target = parseLocalMarkdownUrl(url);
+  if (!target?.pathname) return false;
+  return /\.mdx?$/i.test(target.pathname) || Boolean(target.fragment && !path.posix.extname(target.pathname));
 }
 
 function scanDocumentContentRisks(documentPath: string, content: string): ContentRiskIssue[] {
@@ -1221,6 +1328,9 @@ function appendWarningGroups(lines: string[], warnings: DoctorWarning[]): void {
     lines.push(`${severity.toUpperCase()} ${code} (${groupWarnings.length}):`);
     for (const warning of groupWarnings.slice(0, 25)) {
       lines.push(`- ${warning.message}`);
+      if (code === "document.duplicate_identity" || code === "link.ambiguous") {
+        lines.push(`  ${warning.remediation}`);
+      }
     }
     if (groupWarnings.length > 25) {
       lines.push(`- ... ${groupWarnings.length - 25} more`);
