@@ -14,6 +14,11 @@ export interface SqliteDatabase {
   close(): void;
 }
 
+interface SqliteOpenOptions {
+  readOnly?: boolean;
+  onClose?: () => void;
+}
+
 class NodeSqliteAdapter implements SqliteDatabase {
   private closed = false;
   private readonly legacyEmptyGet: boolean;
@@ -28,10 +33,12 @@ class NodeSqliteAdapter implements SqliteDatabase {
     };
   };
 
-  constructor(dbPath: string) {
+  constructor(dbPath: string, private readonly options: SqliteOpenOptions) {
     const require = createRequire(import.meta.url);
-    const { DatabaseSync } = require("node:sqlite") as { DatabaseSync: new (path: string) => NodeSqliteAdapter["db"] };
-    this.db = new DatabaseSync(dbPath);
+    const { DatabaseSync } = require("node:sqlite") as {
+      DatabaseSync: new (path: string, options: { readOnly: boolean }) => NodeSqliteAdapter["db"];
+    };
+    this.db = new DatabaseSync(dbPath, { readOnly: options.readOnly ?? false });
     // Early node:sqlite returns a null-filled object instead of undefined for an
     // empty get(). Probe the behavior rather than tying compatibility to versions.
     this.legacyEmptyGet = this.db.prepare("SELECT 1 AS value WHERE 0").get() !== undefined;
@@ -71,7 +78,7 @@ class NodeSqliteAdapter implements SqliteDatabase {
 
   transaction<T>(fn: (...args: unknown[]) => T): (...args: unknown[]) => T {
     return (...args: unknown[]) => {
-      this.db.exec("BEGIN");
+      this.db.exec("BEGIN IMMEDIATE");
       try {
         const result = fn(...args);
         this.db.exec("COMMIT");
@@ -87,10 +94,11 @@ class NodeSqliteAdapter implements SqliteDatabase {
     if (!this.closed) {
       this.db.close();
       this.closed = true;
+      this.options.onClose?.();
     }
   }
 }
 
-export function createDatabase(dbPath: string): SqliteDatabase {
-  return new NodeSqliteAdapter(dbPath);
+export function createDatabase(dbPath: string, options: SqliteOpenOptions = {}): SqliteDatabase {
+  return new NodeSqliteAdapter(dbPath, options);
 }

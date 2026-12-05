@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { databasePath } from "../config/load-config.js";
@@ -78,6 +79,61 @@ function ensureFts5Available(db: SqliteDatabase): void {
 
 export function openExistingDatabase(projectRoot: string): SqliteDatabase {
   return openDatabase(projectRoot, { createIfMissing: false, applySchema: true });
+}
+
+export function openReadOnlyDatabase(projectRoot: string): SqliteDatabase {
+  const target = databasePath(projectRoot);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-read-"));
+  const cleanup = () => fs.rmSync(directory, { recursive: true, force: true });
+  let db: SqliteDatabase | undefined;
+  try {
+    const snapshot = path.join(directory, "graph.db");
+    copyStableDatabase(target, snapshot);
+    db = createDatabase(snapshot, { readOnly: true, onClose: cleanup });
+    db.pragma("query_only = ON");
+    assertCompatibleExistingSchema(db, target);
+    return db;
+  } catch (error) {
+    if (db) {
+      db.close();
+    } else {
+      cleanup();
+    }
+    throw error;
+  }
+}
+
+function copyStableDatabase(source: string, snapshot: string): void {
+  // Even a native read-only connection can create WAL coordination files.
+  // Keep SQLite's WAL recovery in a private directory, using a fresh snapshot per request.
+  const suffixes = ["", "-wal", "-journal"];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const before = suffixes.map((suffix) => fileSnapshotStamp(source + suffix));
+    if (!before[0]) {
+      throw new Error(`MDGraph database not found at ${source}. Run \`mdgraph index\` first.`);
+    }
+    let disappeared = false;
+    for (const [index, suffix] of suffixes.entries()) {
+      const destination = snapshot + suffix;
+      fs.rmSync(destination, { force: true });
+      if (!before[index]) continue;
+      try {
+        fs.copyFileSync(source + suffix, destination, fs.constants.COPYFILE_FICLONE);
+        fs.chmodSync(destination, 0o600);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        disappeared = true;
+        break;
+      }
+    }
+    if (!disappeared && suffixes.every((suffix, index) => fileSnapshotStamp(source + suffix) === before[index])) return;
+  }
+  throw new Error(`MDGraph database at ${source} was changing while copying the read-only snapshot. Retry after the current index update completes.`);
+}
+
+function fileSnapshotStamp(target: string): string | undefined {
+  const stat = fs.statSync(target, { bigint: true, throwIfNoEntry: false });
+  return stat && [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
 }
 
 function readSchemaSql(): string {

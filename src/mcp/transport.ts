@@ -127,5 +127,6 @@ function isValidMessage(value: unknown): value is JsonRpcRequest | JsonRpcNotifi
     return false;
   }
   const message = value as Record<string, unknown>;
-  return message.jsonrpc === "2.0" && typeof message.method === "string";
+  return message.jsonrpc === "2.0" && typeof message.method === "string"
+    && (!("id" in message) || typeof message.id === "string" || Number.isFinite(message.id));
 }

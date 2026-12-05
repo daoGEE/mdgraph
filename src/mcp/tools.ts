@@ -129,7 +129,8 @@ export class ToolHandler {
   constructor(
     defaultProjectRoot = process.cwd(),
     boundProjectRoot = defaultProjectRoot,
-    private readonly watchHealthProvider?: (projectRoot: string) => WatchHealthSnapshot | undefined
+    private readonly watchHealthProvider?: (projectRoot: string) => WatchHealthSnapshot | undefined,
+    private readonly openIndex = openExistingDatabase
   ) {
     this.boundProjectRoot = fs.realpathSync(validatedProjectRoot(path.resolve(boundProjectRoot)));
     this.defaultProjectRoot = validatedProjectRoot(path.resolve(defaultProjectRoot));
@@ -289,9 +290,11 @@ export class ToolHandler {
 
   private withRepository(projectRoot: string, fn: (repository: GraphRepository) => McpToolResult): McpToolResult {
     assertProjectFilesInsideRoot(this.boundProjectRoot, projectRoot);
-    const repository = new GraphRepository(openExistingDatabase(projectRoot));
+    const repository = new GraphRepository(this.openIndex(projectRoot));
     try {
       return fn(repository);
+    } catch (error) {
+      throw indexReadError(error, projectRoot);
     } finally {
       repository.close();
     }
@@ -299,13 +302,26 @@ export class ToolHandler {
 
   private async withRepositoryAsync(projectRoot: string, fn: (repository: GraphRepository) => Promise<McpToolResult>): Promise<McpToolResult> {
     assertProjectFilesInsideRoot(this.boundProjectRoot, projectRoot);
-    const repository = new GraphRepository(openExistingDatabase(projectRoot));
+    const repository = new GraphRepository(this.openIndex(projectRoot));
     try {
       return await fn(repository);
+    } catch (error) {
+      throw indexReadError(error, projectRoot);
     } finally {
       repository.close();
     }
   }
+}
+
+function indexReadError(error: unknown, projectRoot: string): unknown {
+  if (!(error instanceof Error) || (error as NodeJS.ErrnoException).code !== "ERR_SQLITE_ERROR") return error;
+  if (error.message.includes("no such module: fts5")) {
+    return new Error("SQLite FTS5 is unavailable. Run the MCP server with a Node.js build that has FTS5 enabled", { cause: error });
+  }
+  if (/no such (?:table|column):/.test(error.message)) {
+    return new Error(`MDGraph index at ${projectRoot} lacks schema objects required by this query (${error.message}). Copy the Markdown and project configuration into a writable directory without the existing graph.db, run \`mdgraph index --path <copy>\`, then serve the new index`, { cause: error });
+  }
+  return error;
 }
 
 export function hasIndex(projectRoot: string): boolean {

@@ -5,6 +5,7 @@ import { ErrorCodes, StdioTransport, type JsonRpcNotification, type JsonRpcReque
 import { errorMessage, initializeErrorMessage, internalToolErrorMessage, mcpDebug, mcpErrorData } from "./debug.js";
 import { SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_UNINDEXED } from "./server-instructions.js";
 import { McpInputError, ToolHandler, hasIndex, tools } from "./tools.js";
+import { openReadOnlyDatabase } from "../db/connection.js";
 import { packageVersion } from "../version.js";
 import { assertProjectFilesInsideRoot, isPathInsideOrEqual } from "../utils/path-safety.js";
 import { watchProject, type WatchHandle } from "../watcher/file-watcher.js";
@@ -34,8 +35,8 @@ export class MCPServer {
   constructor(private readonly transport: JsonRpcTransport, options: MCPServerOptions = {}) {
     this.boundProjectRoot = fs.realpathSync(validatedProjectRoot(path.resolve(options.projectRoot ?? process.cwd())));
     this.projectRoot = validatedProjectRoot(path.resolve(options.projectRoot ?? process.cwd()));
-    this.toolHandler = this.createToolHandler(this.projectRoot);
     this.watchEnabled = options.watch ?? true;
+    this.toolHandler = this.createToolHandler(this.projectRoot);
     this.watchSemantic = options.semantic;
     this.watchDebounceMs = options.debounceMs;
     this.watchUsePolling = options.usePolling ?? false;
@@ -153,7 +154,10 @@ export class MCPServer {
     }
 
     try {
-      const args = params.arguments && typeof params.arguments === "object" ? params.arguments as Record<string, unknown> : {};
+      if (params.arguments !== undefined && (!params.arguments || typeof params.arguments !== "object" || Array.isArray(params.arguments))) {
+        throw new McpInputError("Tool arguments must be an object");
+      }
+      const args = (params.arguments ?? {}) as Record<string, unknown>;
       const result = await this.toolHandler.executeAsync(params.name, args);
       mcpDebug("tools/call result", {
         id: request.id,
@@ -232,7 +236,7 @@ export class MCPServer {
   private createToolHandler(projectRoot: string): ToolHandler {
     return new ToolHandler(projectRoot, this.boundProjectRoot, (requestedRoot) => (
       requestedRoot === this.watchRoot ? this.resolvedWatchHandle?.getHealth() : undefined
-    ));
+    ), this.watchEnabled ? undefined : openReadOnlyDatabase);
   }
 }
 

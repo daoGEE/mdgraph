@@ -629,7 +629,7 @@ program
   .description("Serve MDGraph over the Model Context Protocol")
   .option("--mcp", "Run an MCP server over stdio")
   .option("--watch", "Keep the Markdown graph fresh while serving MCP requests (default)")
-  .option("--no-watch", "Disable automatic index updates while serving MCP requests")
+  .option("--no-watch", "Serve read-only queries against the existing index")
   .option("--semantic", "Build local semantic vectors during watch indexing")
   .option("--debounce <ms>", "Debounce delay in milliseconds for serve watch mode", parseInteger)
   .option("--watch-poll", "Use explicit polling instead of native file-system events")
