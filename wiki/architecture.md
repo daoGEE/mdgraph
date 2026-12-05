@@ -1,6 +1,6 @@
 ---
 wiki_id: architecture
-evidence_hash: 898e93c96ecd12180e1caceec3113b5062f849a34a714db6cd77bb15cca8afb1
+evidence_hash: d1a8b1c6775d0b03924ad19e277a597f8b6937106cd7c81f02ac4f8477705b7c
 source_docs:
   - docs/ZH/Architecture.md
   - docs/EN/Architecture.md

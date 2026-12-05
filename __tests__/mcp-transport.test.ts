@@ -102,12 +102,19 @@ describe("serve --mcp --no-watch", () => {
       writer.exec("PRAGMA wal_autocheckpoint = 0; UPDATE documents SET title = 'Committed in WAL' WHERE path = 'index.md';");
       const filenames = fs.readdirSync(storage);
       expect(filenames).toContain("graph.db-wal");
+      expect(filenames).toContain("graph.db-shm");
       writer.exec("BEGIN; UPDATE documents SET title = 'Still uncommitted' WHERE path = 'index.md';");
-      const before = filenames.map((name) => fs.readFileSync(path.join(storage, name)));
+      const sourceState = () => fs.readdirSync(storage).map((name) => {
+        const filename = path.join(storage, name);
+        const { ino, size, mtimeNs, ctimeNs } = fs.statSync(filename, { bigint: true });
+        // SQLite byte-range locks prevent a raw read of the live WAL index on Windows.
+        const bytes = name === "graph.db-shm" && process.platform === "win32" ? undefined : fs.readFileSync(filename);
+        return { name, ino, size, mtimeNs, ctimeNs, bytes };
+      });
+      const before = sourceState();
       const responses = serveReadonly(root, scratch, [["mdgraph_node", { query: "index.md" }]]);
       expect(responses[0]?.result?.structuredContent).toHaveProperty("node.label", "Committed in WAL");
-      expect(fs.readdirSync(storage)).toEqual(filenames);
-      expect(filenames.map((name) => fs.readFileSync(path.join(storage, name)))).toEqual(before);
+      expect(sourceState()).toEqual(before);
       writer.exec("ROLLBACK");
     } finally {
       writer.close();

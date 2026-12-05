@@ -145,6 +145,10 @@ describe("per-directory Git ignore rules", () => {
       write(project, "nested/new.md", "# Modified after replacement\n");
       await expect.poll(() => indexedDocuments(project).map(({ title }) => title), { timeout: 5000 }).toContain("Modified after replacement");
 
+      write(repo, ".gitignore", "workspace/otherxx/\n");
+      await expect.poll(() => indexedDocuments(project).map(({ path }) => path), { timeout: 5000 }).toContain("outside/late.md");
+      write(repo, ".gitignore", "workspace/outside/\n");
+      await expect.poll(() => indexedDocuments(project).map(({ path }) => path), { timeout: 5000 }).not.toContain("outside/late.md");
       fs.rmSync(path.join(repo, ".gitignore"));
       await expect.poll(() => indexedDocuments(project).map(({ path }) => path), { timeout: 5000 }).toContain("outside/late.md");
       write(repo, ".gitignore", "workspace/outside/\n");

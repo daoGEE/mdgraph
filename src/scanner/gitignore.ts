@@ -35,6 +35,8 @@ export function createGitignoreMatcher(projectRoot: string) {
     return matcher;
   }
 
+  if (ancestorFiles.length) rulesAt(path.dirname(realRoot));
+
   return {
     ancestorFiles,
     ignores(candidatePath: string, directory = false): boolean {

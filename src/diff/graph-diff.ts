@@ -319,7 +319,8 @@ function prSummary(report: GraphDiffReport): string[] {
 
 function createBaseSnapshot(projectRoot: string, revision: string, tempRoot: string): string {
   const repoRoot = runGitText(projectRoot, ["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
-  const prefix = path.relative(repoRoot, fs.realpathSync(projectRoot));
+  // Git resolves worktree aliases, including Windows short directory names.
+  const prefix = runGitText(projectRoot, ["rev-parse", "--show-prefix"]).replace(/\r?\n$/, "");
   const snapshot = path.join(tempRoot, prefix);
   fs.mkdirSync(snapshot, { recursive: true });
 

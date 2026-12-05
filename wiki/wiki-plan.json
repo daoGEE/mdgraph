@@ -177,7 +177,7 @@
         "implemented architecture module boundaries",
         "architecture decisions and tradeoffs"
       ],
-      "evidenceHash": "898e93c96ecd12180e1caceec3113b5062f849a34a714db6cd77bb15cca8afb1",
+      "evidenceHash": "d1a8b1c6775d0b03924ad19e277a597f8b6937106cd7c81f02ac4f8477705b7c",
       "dependencySnapshot": {
         "documents": [
           {
@@ -312,7 +312,7 @@
           },
           {
             "path": "src/scanner/gitignore.ts",
-            "fingerprint": "1f77d290e3454ddb1f18aec957fee4a2329b4e636691da884bcbdbec287bcc7c"
+            "fingerprint": "de0d2e57f01326f14e4accdff491428bae5a0601a7f353b941f464c2c5de2fc4"
           },
           {
             "path": "src/semantic/ollama-provider.ts",
@@ -415,7 +415,7 @@
         "core indexing and retrieval workflows",
         "agent search context node trace workflow"
       ],
-      "evidenceHash": "93c0987ce8c9427d8c6b54093b263461af18dc0d8fa759f50a84d13cb36d42ee",
+      "evidenceHash": "c31fb4f27241f751261ef0f0740e0a3d8d9f09259a47721f6b91b83be49eab21",
       "dependencySnapshot": {
         "documents": [
           {
@@ -538,7 +538,7 @@
           },
           {
             "path": "src/scanner/gitignore.ts",
-            "fingerprint": "1f77d290e3454ddb1f18aec957fee4a2329b4e636691da884bcbdbec287bcc7c"
+            "fingerprint": "de0d2e57f01326f14e4accdff491428bae5a0601a7f353b941f464c2c5de2fc4"
           },
           {
             "path": "src/semantic/ollama-provider.ts",
@@ -562,7 +562,7 @@
           },
           {
             "path": "src/watcher/file-watcher.ts",
-            "fingerprint": "509e5410e3e121912ffd1e76b919541e56ea3951d00c11110a390489a76508bb"
+            "fingerprint": "88d1cb4e3bd93cd5120a035a1b8af11a5572151f6ecdd26f0c5e2dfdcd1a0143"
           },
           {
             "path": "src/watcher/watch-health.ts",
@@ -788,7 +788,7 @@
         "operations troubleshooting doctor freshness",
         "watch provider failure recovery"
       ],
-      "evidenceHash": "965833dba93bd1f99b571b36891a6736ce545559bb382fe5588caaeadaf9d019",
+      "evidenceHash": "abb2c7257cbdc74a3d86172519dd95abb253ba0f7eb91a9f65d70b6316117564",
       "dependencySnapshot": {
         "documents": [
           {
@@ -895,7 +895,7 @@
           },
           {
             "path": "src/scanner/gitignore.ts",
-            "fingerprint": "1f77d290e3454ddb1f18aec957fee4a2329b4e636691da884bcbdbec287bcc7c"
+            "fingerprint": "de0d2e57f01326f14e4accdff491428bae5a0601a7f353b941f464c2c5de2fc4"
           },
           {
             "path": "src/semantic/ollama-provider.ts",
@@ -915,7 +915,7 @@
           },
           {
             "path": "src/watcher/file-watcher.ts",
-            "fingerprint": "509e5410e3e121912ffd1e76b919541e56ea3951d00c11110a390489a76508bb"
+            "fingerprint": "88d1cb4e3bd93cd5120a035a1b8af11a5572151f6ecdd26f0c5e2dfdcd1a0143"
           },
           {
             "path": "src/watcher/watch-health.ts",

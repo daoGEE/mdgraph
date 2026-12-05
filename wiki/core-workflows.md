@@ -1,6 +1,6 @@
 ---
 wiki_id: core-workflows
-evidence_hash: 93c0987ce8c9427d8c6b54093b263461af18dc0d8fa759f50a84d13cb36d42ee
+evidence_hash: c31fb4f27241f751261ef0f0740e0a3d8d9f09259a47721f6b91b83be49eab21
 source_docs:
   - docs/ZH/Retrieval_and_Context.md
   - docs/ZH/Structured_Query_and_Relationships.md

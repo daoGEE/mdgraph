@@ -1,6 +1,6 @@
 ---
 wiki_id: operations
-evidence_hash: 965833dba93bd1f99b571b36891a6736ce545559bb382fe5588caaeadaf9d019
+evidence_hash: abb2c7257cbdc74a3d86172519dd95abb253ba0f7eb91a9f65d70b6316117564
 source_docs:
   - docs/ZH/Operations.md
   - docs/EN/Operations.md
@@ -67,7 +67,7 @@ mdgraph serve --mcp --no-watch --path /project
 
 The MCP Registry entry uses `serve --mcp --path <project_directory>` over stdio. To serve an archive read-only, add `--no-watch` to the client's launch arguments.
 
-A separately supervised `mdgraph watch --path /project` can also keep the index current for the read-only server.
+A separately supervised `mdgraph watch --path /project` can also keep the index current for the read-only server. When a project sits below the repository root, the watcher checks ancestor `.gitignore` files individually so edits, deletion, and recreation update the index.
 
 Compatible older indexes remain readable. If an older index lacks objects required by a query, copy the Markdown and project configuration into a writable project directory without the old `.mdgraph/graph.db`. Build an index there with `mdgraph index --path /copy`, then serve it with `mdgraph serve --mcp --no-watch --path /copy`.
 
