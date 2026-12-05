@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -85,7 +86,7 @@ jobs:
           node dist/bin/mdgraph.js index --json | Out-File -Encoding utf8 .mdgraph/reports/index.json
           if ("${{ github.event_name }}" -eq "pull_request") {
             $doctorArgs = @("doctor", "--since", "origin/${{ github.base_ref }}", "--fail-on", "warn", "--json")
-          } elseif ("${{ github.event.before }}" -match "^0+$") {
+          } elseif ($env:GITHUB_REF_TYPE -eq "tag" -or "${{ github.event_name }}" -eq "workflow_dispatch" -or "${{ github.event.before }}" -match "^0+$") {
             $doctorArgs = @("doctor", "--fail-on", "warn", "--json")
           } else {
             $doctorArgs = @("doctor", "--since", "${{ github.event.before }}", "--fail-on", "warn", "--json")

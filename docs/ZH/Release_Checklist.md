@@ -83,7 +83,10 @@ git diff --check
 
 - Package metadata 或公开文档变化时，使用 `npm pack --dry-run --json` 检查机器可读的 tarball 内容。
 - 确认 npm Trusted Publishing 已绑定 `daoGEE/mdgraph` 和准确的 workflow 文件名 `publish.yml`，并允许 `npm publish`。
-- 通过推送与 `package.json` 版本一致的 `v*` 标签发布；`.github/workflows/publish.yml` 使用 GitHub Actions OIDC，不需要长期 npm token。
+- 将 `package.json`、`package-lock.json` 的两个根版本字段、`server.json` 的条目和 npm 包版本设为同一值。在 `CHANGELOG.md` 中为该版本添加带日期的说明，GitHub Release 将采用这段内容。
+- 执行 `git tag -a vX.Y.Z -m "MDGraph X.Y.Z"`，再执行 `git push origin vX.Y.Z`。标签触发跨平台 CI，通过后依次发布 npm、MCP Registry 和 GitHub Release。流程会等到 npm 压缩包可下载后再发布 MCP 条目。npm 和 MCP 均使用 GitHub OIDC 认证。
+- 最后一个任务核对三处公开版本、npm 源码提交和 MCP 安装目标。正式版还会核对三处最新版本。预发布版使用 npm 的 `next` 渠道，并在 GitHub 标记为预发布。
+- 中途失败时，在同一标签的 Actions 运行中选择 **Re-run failed jobs**。工作流会复用内容匹配的已发布版本。遇到冲突时，先核对报错指出的字段；需要修改已发布的不可变内容时，请使用新版本。手动运行工作流可预览 npm 包。
 - 确认 package 包含 `dist`、agent pack、两份 README、`CHANGELOG.md`、`LICENSE` 和显式 allowlist 中的中英文指南。
 - 确认 package 不包含编号实施阶段文档、内部实施 ADR、`docs/tasks/`、`.mdgraph/`、本地数据库、`.DS_Store`、临时输出或外部工作区内容。
 - 发布前在干净的临时 prefix 中全局安装打包 tarball，并验证 `mdgraph --version`、`init` 和一个代表性查询。

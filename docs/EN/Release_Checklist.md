@@ -83,7 +83,10 @@ Expected results:
 
 - Inspect the machine-readable tarball contents whenever package metadata or public docs change: `npm pack --dry-run --json`.
 - Confirm npm Trusted Publishing is bound to `daoGEE/mdgraph` and the exact workflow filename `publish.yml`, with the `npm publish` action allowed.
-- Publish by pushing a `v*` tag whose version matches `package.json`; `.github/workflows/publish.yml` uses GitHub Actions OIDC and does not require a long-lived npm token.
+- Set the same version in `package.json`, both root version fields in `package-lock.json`, and the entry and npm package in `server.json`. Add a dated section to `CHANGELOG.md` for the GitHub Release notes.
+- Push the version tag to start the release: `git tag -a vX.Y.Z -m "MDGraph X.Y.Z"`, then `git push origin vX.Y.Z`. The tag runs cross-platform CI, publishes npm and waits for the public tarball, publishes the MCP entry, then creates the GitHub Release. npm and MCP use GitHub OIDC.
+- The final job checks all three public versions, the npm source commit and the MCP install target. Stable releases must also be the latest on all three platforms. Prereleases use the npm `next` channel and a GitHub prerelease.
+- If publication stops partway, re-run the failed jobs on the same tag. Matching publications are reused. Inspect any reported conflict before retrying; a new version is needed to change an immutable publication. Manual workflow runs preview the package.
 - Confirm the package includes `dist`, the agent pack, both README files, `CHANGELOG.md`, `LICENSE`, and the explicitly allowlisted English/Chinese guides.
 - Confirm the package does not contain numbered implementation-stage docs, internal implementation ADRs, `docs/tasks/`, `.mdgraph/`, local databases, `.DS_Store`, temporary output, or external workspace content.
 - Install the packed tarball globally under a clean temporary prefix and verify `mdgraph --version`, `init`, and one representative query before publishing.

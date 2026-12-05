@@ -2,32 +2,43 @@ name: Publish Package
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: mdgraph-release-${{ github.event_name }}
+  queue: max
 
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+  ci:
+    if: ${{ !github.event.deleted }}
+    uses: ./.github/workflows/ci.yml
 
-      - name: Setup Node
-        uses: actions/setup-node@v6
+  npm:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
-
-      - name: Install dependencies
-        run: npm ci --registry=https://registry.npmjs.org
-
-      - name: Verify
+      - name: Validate release identity and notes before publishing
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs prepare
+      - run: npm ci --registry=https://registry.npmjs.org
+      - name: Verify on the publishing runtime
         run: |
           npm run docs:check
           npm run typecheck
@@ -37,15 +48,75 @@ jobs:
           npm run smoke:eval
           npm run smoke:pack
           npm run task:public-check
-
-      - name: Verify release tag matches package version
-        if: ${{ github.event_name == 'push' }}
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-
       - name: Preview package on manual runs
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        if: github.event_name == 'workflow_dispatch'
         run: npm pack --dry-run --json
-
+      - name: Look up exact npm version
+        if: github.event_name == 'push'
+        id: npm
+        run: node scripts/release.mjs probe npm
       - name: Publish to npm with OIDC
-        if: ${{ github.event_name == 'push' }}
-        run: npm publish --access public
+        if: github.event_name == 'push' && steps.npm.outputs.exists == 'false'
+        run: npm publish --access public --tag "$NPM_CHANNEL"
+      - name: Verify public npm metadata and tarball
+        if: github.event_name == 'push'
+        run: node scripts/release.mjs wait npm
+
+  mcp:
+    needs: npm
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: mcp
+        run: node scripts/release.mjs probe mcp
+      - name: Publish to MCP Registry with GitHub OIDC
+        if: steps.mcp.outputs.exists == 'false'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLo publisher.tgz --retry 3 https://github.com/modelcontextprotocol/registry/releases/download/v1.8.21/mcp-publisher_linux_amd64.tar.gz
+          echo 'ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59  publisher.tgz' | sha256sum --check
+          tar -xzf publisher.tgz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish "$GITHUB_WORKSPACE/server.json"
+      - name: Verify public MCP entry and npm install target
+        run: node scripts/release.mjs wait mcp
+
+  github:
+    needs: mcp
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: release
+        run: node scripts/release.mjs probe github
+      - name: Publish GitHub Release with changelog notes
+        if: steps.release.outputs.exists == 'false'
+        run: |
+          node scripts/release.mjs notes > "$RUNNER_TEMP/release-notes.md"
+          args=(--latest)
+          if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then args=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${args[@]}" \
+            --title "MDGraph ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+  verify:
+    needs: github
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Cross-check public versions against the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs verify
