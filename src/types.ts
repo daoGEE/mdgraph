@@ -1,14 +1,12 @@
-export type DocumentKind =
-  | "spec"
-  | "design"
-  | "adr"
-  | "api"
-  | "runbook"
-  | "incident"
-  | "meeting"
-  | "guide"
-  | "memory"
-  | "other";
+export const DOCUMENT_KINDS = [
+  "spec", "design", "adr", "api", "runbook", "incident", "meeting", "guide", "memory", "other"
+] as const;
+
+export type DocumentKind = typeof DOCUMENT_KINDS[number];
+
+export function isDocumentKind(value: unknown): value is DocumentKind {
+  return DOCUMENT_KINDS.some((kind) => kind === value);
+}
 
 export type TrustTier = "authored" | "generated" | "validated" | "external" | "untrusted";
 

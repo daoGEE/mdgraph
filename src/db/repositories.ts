@@ -750,6 +750,19 @@ export class GraphRepository {
     return rows.map(rowToEdge);
   }
 
+  *traversalEdges(id: string, direction: "in" | "out"): Generator<GraphEdge> {
+    const endpoint = direction === "in" ? "to_id" : "from_id";
+    const statement = this.db.prepare(`
+      SELECT * FROM edges
+      WHERE ${endpoint} IN (SELECT ? UNION ALL SELECT id FROM sections WHERE document_id = ?)
+        AND kind != 'CONTAINS'
+      ORDER BY weight DESC, confidence DESC, id
+    `);
+    // Keep a single SELECT snapshot while callers stop after the requested paths.
+    const rows = statement.iterate?.(id, id) ?? statement.all(id, id);
+    for (const row of rows) yield rowToEdge(row as Record<string, unknown>);
+  }
+
   private resolveDocumentQuery(query: string, allowOmittedExtension = false): NodeResolution | undefined {
     const path = normalizePath(query);
     const exact = this.db.prepare("SELECT * FROM documents WHERE path = ?").get(path) as Record<string, unknown> | undefined;

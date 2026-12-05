@@ -1,0 +1,113 @@
+{
+  "query": {
+    "query": "src/watcher/watch-health.ts",
+    "direction": "in",
+    "depth": 2
+  },
+  "cli": "mdgraph node src/watcher/watch-health.ts --direction in --depth 2 --json",
+  "mcp": "stdio: initialize, tools/list, tools/call mdgraph_node",
+  "structuredResultsIdentical": true,
+  "textTraversalIdentical": true,
+  "checkedAgainstIndexedEdges": true,
+  "directPaths": 2,
+  "twoHopPaths": 16,
+  "distinctLinkingDocuments": [
+    "README-ZH.md",
+    "README.md",
+    "docs/EN/Agent_Integration.md",
+    "docs/EN/Evaluation_Questions.md",
+    "docs/EN/README.md",
+    "docs/EN/Retrieval_and_Context.md",
+    "docs/ZH/Agent_Integration.md",
+    "docs/ZH/Evaluation_Questions.md",
+    "docs/ZH/README.md",
+    "docs/ZH/Retrieval_and_Context.md"
+  ],
+  "truncated": false,
+  "examples": {
+    "ZH": {
+      "sourceReference": {
+        "path": "docs/ZH/Operations.md",
+        "line": 10
+      },
+      "markdownLink": {
+        "path": "docs/ZH/Agent_Integration.md",
+        "line": 71
+      },
+      "steps": [
+        {
+          "edgeId": "edge:21bf2cba43d3486e5509",
+          "edgeKind": "REFERENCES_SOURCE",
+          "provenance": "frontmatter",
+          "confidence": 1,
+          "edgeFromId": "document:27a30ef49dab21df6e0f",
+          "edgeToId": "source_ref:92ce9983abfd8167fd4e",
+          "fromId": "source_ref:92ce9983abfd8167fd4e",
+          "fromLabel": "src/watcher/watch-health.ts",
+          "toId": "document:27a30ef49dab21df6e0f",
+          "toLabel": "docs/ZH/Operations.md",
+          "traversalDirection": "reverse"
+        },
+        {
+          "edgeId": "edge:cdcd28c9453165cb4bd7",
+          "edgeKind": "LINKS_TO",
+          "provenance": "markdown_link",
+          "confidence": 0.9,
+          "edgeFromId": "section:a8383007cd48204473f4",
+          "edgeToId": "section:1f47e1716bb39a42168c",
+          "fromId": "section:1f47e1716bb39a42168c",
+          "fromLabel": "docs/ZH/Operations.md#增量一致性与监听配置",
+          "toId": "section:a8383007cd48204473f4",
+          "toLabel": "docs/ZH/Agent_Integration.md#mcp-配置",
+          "traversalDirection": "reverse",
+          "viaDocument": {
+            "id": "document:27a30ef49dab21df6e0f",
+            "path": "docs/ZH/Operations.md"
+          }
+        }
+      ]
+    },
+    "EN": {
+      "sourceReference": {
+        "path": "docs/EN/Operations.md",
+        "line": 10
+      },
+      "markdownLink": {
+        "path": "docs/EN/Agent_Integration.md",
+        "line": 83
+      },
+      "steps": [
+        {
+          "edgeId": "edge:8c48f943516b980a4d65",
+          "edgeKind": "REFERENCES_SOURCE",
+          "provenance": "frontmatter",
+          "confidence": 1,
+          "edgeFromId": "document:55c0ef382570d9ffb2ce",
+          "edgeToId": "source_ref:92ce9983abfd8167fd4e",
+          "fromId": "source_ref:92ce9983abfd8167fd4e",
+          "fromLabel": "src/watcher/watch-health.ts",
+          "toId": "document:55c0ef382570d9ffb2ce",
+          "toLabel": "docs/EN/Operations.md",
+          "traversalDirection": "reverse"
+        },
+        {
+          "edgeId": "edge:1612f6bb374f42f09517",
+          "edgeKind": "LINKS_TO",
+          "provenance": "markdown_link",
+          "confidence": 0.9,
+          "edgeFromId": "section:b50dc2e990e7ad960283",
+          "edgeToId": "section:f92eaada982782285f5d",
+          "fromId": "section:f92eaada982782285f5d",
+          "fromLabel": "docs/EN/Operations.md#incremental-consistency-and-watch-configuration",
+          "toId": "section:b50dc2e990e7ad960283",
+          "toLabel": "docs/EN/Agent_Integration.md#mcp-configuration",
+          "traversalDirection": "reverse",
+          "viaDocument": {
+            "id": "document:55c0ef382570d9ffb2ce",
+            "path": "docs/EN/Operations.md"
+          }
+        }
+      ]
+    }
+  }
+}

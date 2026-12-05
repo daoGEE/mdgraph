@@ -1,4 +1,3 @@
-import { formatAmbiguousNodeQuery } from "../query/node-resolution.js";
 import fs from "node:fs";
 import path from "node:path";
 import { computeStatusFreshness, type StatusFreshness } from "../analysis/status-freshness.js";
@@ -15,9 +14,17 @@ import {
   type ContextResult
 } from "../query/context-builder.js";
 import { buildKnowledgeCard, formatKnowledgeCard, type KnowledgeCard } from "../query/knowledge-card.js";
+import { formatAmbiguousNodeQuery } from "../query/node-resolution.js";
+import {
+  formatNodeTraversal,
+  readTraversalOptions,
+  TRAVERSAL_DIRECTIONS,
+  traverseNode,
+  type NodeTraversal
+} from "../query/node-traversal.js";
 import { explainSearchGraphAsync, searchGraph } from "../query/search.js";
 import { traceNodes, type TraceResult } from "../query/trace.js";
-import type { MDGraphConfig, SearchResult } from "../types.js";
+import { DOCUMENT_KINDS, isDocumentKind, type DocumentKind, type MDGraphConfig, type SearchResult } from "../types.js";
 import { assertProjectFilesInsideRoot, isPathInsideOrEqual } from "../utils/path-safety.js";
 import type { WatchHealthSnapshot } from "../watcher/watch-health.js";
 
@@ -77,19 +84,27 @@ export const tools: McpToolDefinition[] = [
           enum: [...CONTEXT_PACKING_STRATEGIES],
           description: "Optional context packing strategy. Defaults to the compatibility document round-robin strategy."
         },
+        preferType: {
+          type: "string",
+          enum: [...DOCUMENT_KINDS],
+          description: "Optional document type to prefer in context ranking."
+        },
         projectPath: { type: "string", description: "Optional project root inside the served root. Defaults to server cwd." }
       }
     }
   },
   {
     name: "mdgraph_node",
-    description: "Show details for a known document, section anchor, entity, source reference, chunk, or graph id after search/context narrows the target.",
+    description: "Show details for a known document, section anchor, entity, source reference, chunk, or graph id after search/context narrows the target. Supply direction, depth, or limit to include graph traversal.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       required: ["query"],
       properties: {
         query: { type: "string", description: "Document title/path, entity name, source path, or graph node id." },
+        direction: { type: "string", enum: [...TRAVERSAL_DIRECTIONS], description: "Traverse incoming or outgoing edges. Defaults to in when traversal is requested." },
+        depth: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: "Traverse up to this many edges. Defaults to 1." },
+        limit: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: "Maximum number of traversal results. Defaults to 50." },
         projectPath: { type: "string", description: "Optional project root inside the served root. Defaults to server cwd." }
       }
     }
@@ -188,6 +203,7 @@ export class ToolHandler {
           const hasManualMaxChars = args.maxChars !== undefined && args.maxChars !== null;
           const requestedMaxChars = optionalBoundedPositiveInteger(args.maxChars, config.search.maxContextChars, "maxChars", MCP_LIMITS.contextMaxChars);
           const packingStrategy = optionalContextPackingStrategy(args.packingStrategy);
+          const preferType = optionalPreferredDocumentType(args.preferType);
           const mode = agentContextMode(config, repository.counts(), query, knownFiles, hasManualMaxChars ? requestedMaxChars : undefined);
           const context = buildContext(repository, config, query, {
             knownFiles,
@@ -195,7 +211,8 @@ export class ToolHandler {
             searchLimit: mode.searchLimit,
             maxDepth: mode.maxDepth,
             mode,
-            packingStrategy
+            packingStrategy,
+            preferType
           });
           const freshness = safeFreshness(projectRoot, repository, config);
           return withFreshnessNotice(textResult(formatContext(context), { projectRoot, context }), freshness);
@@ -203,6 +220,7 @@ export class ToolHandler {
       case "mdgraph_node":
         return this.withRepository(projectRoot, (repository) => {
           const query = requiredString(args.query, "query");
+          const traversalOptions = readNodeTraversalOptions(args);
           const resolution = repository.resolveNodeDetailed(query);
           const freshness = safeFreshness(projectRoot, repository);
           if (resolution.status === "not_found") {
@@ -212,8 +230,13 @@ export class ToolHandler {
             return withFreshnessNotice(textResult(formatAmbiguousNodeQuery(resolution), { projectRoot, query, error: resolution.error, candidates: resolution.candidates, node: null }), freshness);
           }
           const card = buildKnowledgeCard(repository, resolution.node);
-          const node = card ? { ...resolution.node, card } : resolution.node;
-          return withFreshnessNotice(textResult(formatNode(resolution.node, repository, card), { projectRoot, node }), freshness);
+          const traversal = traversalOptions ? traverseNode(repository, resolution.node, traversalOptions) : undefined;
+          const node = {
+            ...resolution.node,
+            ...(card ? { card } : {}),
+            ...(traversal ? { traversal } : {})
+          };
+          return withFreshnessNotice(textResult(formatNode(resolution.node, repository, card, traversal), { projectRoot, node }), freshness);
         });
       case "mdgraph_trace":
         return this.withRepository(projectRoot, (repository) => {
@@ -271,6 +294,7 @@ export class ToolHandler {
       const hasManualMaxChars = args.maxChars !== undefined && args.maxChars !== null;
       const requestedMaxChars = optionalBoundedPositiveInteger(args.maxChars, config.search.maxContextChars, "maxChars", MCP_LIMITS.contextMaxChars);
       const packingStrategy = optionalContextPackingStrategy(args.packingStrategy);
+      const preferType = optionalPreferredDocumentType(args.preferType);
       const mode = agentContextMode(config, repository.counts(), query, knownFiles, hasManualMaxChars ? requestedMaxChars : undefined);
       const context = await buildContextAsync(repository, config, query, {
         knownFiles,
@@ -278,7 +302,8 @@ export class ToolHandler {
         searchLimit: mode.searchLimit,
         maxDepth: mode.maxDepth,
         mode,
-        packingStrategy
+        packingStrategy,
+        preferType
       });
       const freshness = safeFreshness(projectRoot, repository, config);
       return withFreshnessNotice(
@@ -578,7 +603,7 @@ function formatContext(context: ContextResult): string {
   return [header, ...hints, ...items].join("\n\n");
 }
 
-function formatNode(node: NodeRecord, repository: GraphRepository, card?: KnowledgeCard): string {
+function formatNode(node: NodeRecord, repository: GraphRepository, card?: KnowledgeCard, traversal?: NodeTraversal): string {
   const edges = repository.edgesForNode(node.id).slice(0, 12);
   const related = edges.map((edge) => {
     const otherId = edge.fromId === node.id ? edge.toId : edge.fromId;
@@ -589,7 +614,8 @@ function formatNode(node: NodeRecord, repository: GraphRepository, card?: Knowle
     `${node.kind}: ${node.label}`,
     JSON.stringify(node.data, null, 2),
     related.length ? `Related edges:\n${related.join("\n")}` : "Related edges: none",
-    card ? formatKnowledgeCard(card) : ""
+    card ? formatKnowledgeCard(card) : "",
+    traversal ? formatNodeTraversal(traversal) : ""
   ].filter(Boolean).join("\n\n");
 }
 
@@ -657,6 +683,17 @@ function requiredString(value: unknown, field: string): string {
   return value.trim();
 }
 
+function readNodeTraversalOptions(args: Record<string, unknown>): ReturnType<typeof readTraversalOptions> {
+  try {
+    return readTraversalOptions(args);
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new McpInputError(error.message, { cause: error });
+    }
+    throw error;
+  }
+}
+
 function optionalPositiveInteger(value: unknown, fallback: number): number {
   if (value === undefined || value === null) {
     return fallback;
@@ -710,6 +747,13 @@ function optionalContextPackingStrategy(value: unknown): ContextPackingStrategy 
     return value as ContextPackingStrategy;
   }
   throw new McpInputError(`packingStrategy must be one of ${CONTEXT_PACKING_STRATEGIES.join(", ")}`);
+}
+
+function optionalPreferredDocumentType(value: unknown): DocumentKind | undefined {
+  if (value === undefined || isDocumentKind(value)) {
+    return value;
+  }
+  throw new McpInputError(`preferType must be one of ${DOCUMENT_KINDS.join(", ")}`);
 }
 
 function trimBlock(content: string, maxChars: number): string {

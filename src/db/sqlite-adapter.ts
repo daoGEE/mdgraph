@@ -4,6 +4,7 @@ export interface SqliteStatement {
   run(...params: unknown[]): { changes: number; lastInsertRowid: number | bigint };
   get(...params: unknown[]): unknown;
   all(...params: unknown[]): unknown[];
+  iterate?(...params: unknown[]): Iterable<unknown>;
 }
 
 export interface SqliteDatabase {
@@ -30,6 +31,7 @@ class NodeSqliteAdapter implements SqliteDatabase {
       run: (...params: unknown[]) => { changes?: number; lastInsertRowid?: number | bigint };
       get: (...params: unknown[]) => unknown;
       all: (...params: unknown[]) => unknown[];
+      iterate?: (...params: unknown[]) => Iterable<unknown>;
     };
   };
 
@@ -55,7 +57,8 @@ class NodeSqliteAdapter implements SqliteDatabase {
         };
       },
       get: (...params: unknown[]) => this.legacyEmptyGet ? (statement.all(...params) as unknown[])[0] : statement.get(...params),
-      all: (...params: unknown[]) => statement.all(...params)
+      all: (...params: unknown[]) => statement.all(...params),
+      iterate: statement.iterate?.bind(statement)
     };
   }
 

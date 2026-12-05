@@ -24,6 +24,7 @@ Default order for Markdown/documentation questions:
 - Cross-document design, ADR, spec, runbook, incident, API, source-ref, or feature-chain questions -> mdgraph_context.
 - Quick keyword, entity, path, command, config key, API route, or error-code lookup -> mdgraph_search.
 - Known entity, document title, source path, graph id, or section path#anchor -> mdgraph_node.
+- From one known source path or document, use mdgraph_node with direction "in" and depth 2 to find direct references and the guides that link to them.
 - Relationship questions such as "how is A related to B" -> mdgraph_trace.
 
 For coding tasks, include the task text and any known file paths in the

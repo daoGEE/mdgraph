@@ -1,4 +1,4 @@
-import type { DocumentFrontmatter, DocumentKind, FrontmatterDiagnostic, TrustTier } from "../types.js";
+import { isDocumentKind, type DocumentFrontmatter, type DocumentKind, type FrontmatterDiagnostic, type TrustTier } from "../types.js";
 import { asStringArray } from "../utils/text.js";
 import { parse as parseYaml } from "yaml";
 
@@ -8,19 +8,6 @@ export interface ParsedFrontmatterBlock {
   bodyLineOffset: number;
   diagnostics: FrontmatterDiagnostic[];
 }
-
-const documentKinds = new Set<DocumentKind>([
-  "spec",
-  "design",
-  "adr",
-  "api",
-  "runbook",
-  "incident",
-  "meeting",
-  "guide",
-  "memory",
-  "other"
-]);
 
 const trustTiers = new Set<TrustTier>(["authored", "generated", "validated", "external", "untrusted"]);
 
@@ -176,8 +163,8 @@ function documentKindField(value: unknown): DocumentKind | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
-  const normalized = value.trim().toLowerCase() as DocumentKind;
-  return documentKinds.has(normalized) ? normalized : undefined;
+  const normalized = value.trim().toLowerCase();
+  return isDocumentKind(normalized) ? normalized : undefined;
 }
 
 function trustTierField(value: unknown): TrustTier | undefined {

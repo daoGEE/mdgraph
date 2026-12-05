@@ -88,6 +88,8 @@ Task-start documentation brief：
 2. 使用任务描述、`knownFiles` 和必要时的 `maxChars` 调用 `mdgraph_context`
 3. 只对仍需确认的具体文档调用 `mdgraph_node` 或 raw file reads
 
+已知一个源文件、想找可能受影响的文档时，运行 `mdgraph node src/example.ts --direction in --depth 2`，或以 `{"query":"src/example.ts","direction":"in","depth":2}` 调用 `mdgraph_node`。第一跳查哪些手册直接引用源文件，第二跳查哪些指南链接到手册或其中某个章节。每一跳都显示关系类型和来源。
+
 关系问题：
 
 1. 如果名称不明确，先分别用 `mdgraph_search` 定位两端

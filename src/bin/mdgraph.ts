@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { formatAmbiguousNodeQuery } from "../query/node-resolution.js";
 import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
@@ -26,6 +25,13 @@ import {
 } from "../query/context-builder.js";
 import { explainSearchGraph, explainSearchGraphAsync, searchGraph } from "../query/search.js";
 import { buildKnowledgeCard, formatKnowledgeCard, type KnowledgeCard } from "../query/knowledge-card.js";
+import { formatAmbiguousNodeQuery } from "../query/node-resolution.js";
+import {
+  formatNodeTraversal,
+  readTraversalOptions,
+  traverseNode,
+  type NodeTraversal
+} from "../query/node-traversal.js";
 import { traceNodes } from "../query/trace.js";
 import { executeStructuredQuery, type StructuredQueryResult } from "../query/structured-query-executor.js";
 import {
@@ -34,7 +40,7 @@ import {
 } from "../relationships/derive-related.js";
 import { formatReport, generateReport } from "../reporting/report.js";
 import { semanticStatusReportAsync, type SemanticStatusReport } from "../semantic/status.js";
-import type { SearchQueryMode } from "../types.js";
+import { DOCUMENT_KINDS, isDocumentKind, type DocumentKind, type SearchQueryMode } from "../types.js";
 import { packageVersion } from "../version.js";
 import { watchProject } from "../watcher/file-watcher.js";
 import {
@@ -174,8 +180,9 @@ program
   .option("--debug", "Include context packing and graph expansion debug details")
   .option("--packing <strategy>", `Context packing strategy: ${CONTEXT_PACKING_STRATEGIES.join(" | ")}`, parseContextPackingStrategy)
   .option("--mmr-lambda <number>", "MMR query-relevance weight from 0 to 1", parseUnitInterval)
+  .option("--prefer-type <type>", `Prefer a document type in context ranking: ${DOCUMENT_KINDS.join(" | ")}`, parsePreferredDocumentType)
   .option("--path <path>", "Project root. Defaults to the current working directory")
-  .action(async (query: string, options: { json?: boolean; debug?: boolean; packing?: ContextPackingStrategy; mmrLambda?: number; path?: string }) => {
+  .action(async (query: string, options: { json?: boolean; debug?: boolean; packing?: ContextPackingStrategy; mmrLambda?: number; preferType?: DocumentKind; path?: string }) => {
     const projectRoot = projectRootFromOption(options.path);
     const config = loadConfig(projectRoot);
     const repository = openRepository(projectRoot);
@@ -183,7 +190,8 @@ program
       const context = await buildContextAsync(repository, config, query, {
         debug: options.debug,
         packingStrategy: options.packing,
-        mmrLambda: options.mmrLambda
+        mmrLambda: options.mmrLambda,
+        preferType: options.preferType
       });
       printSemanticDiagnostic(context.semanticDiagnostic);
       printResult(options.json, context, formatContext(context));
@@ -211,16 +219,23 @@ program
 
 program
   .command("node")
-  .description("Show a document, entity, source ref, section, or chunk")
+  .description("Show a document, entity, source ref, section, or chunk. Supply direction, depth, or limit to include graph traversal")
   .argument("<query>")
   .option("--json", "Print JSON output")
+  .option("--direction <in|out>", "Traverse incoming or outgoing edges. Defaults to in when traversal is requested")
+  .option("--depth <number>", "Traverse up to this many edges. Defaults to 1", parseInteger)
+  .option("--limit <number>", "Maximum number of traversal results. Defaults to 50", parseInteger)
   .option("--path <path>", "Project root. Defaults to the current working directory")
-  .action((query: string, options: { json?: boolean; path?: string }) => {
+  .action((query: string, options: { json?: boolean; path?: string; direction?: string; depth?: number; limit?: number }) => {
+    const traversalOptions = readTraversalOptions(options);
     const repository = openRepository(projectRootFromOption(options.path));
     try {
       const resolution = repository.resolveNodeDetailed(query);
       const card = resolution.status === "found" ? buildKnowledgeCard(repository, resolution.node) : undefined;
-      printResult(options.json, nodeResolutionJson(resolution, card), formatNodeResolution(resolution, card));
+      const traversal = resolution.status === "found" && traversalOptions
+        ? traverseNode(repository, resolution.node, traversalOptions)
+        : undefined;
+      printResult(options.json, nodeResolutionJson(resolution, card, traversal), () => formatNodeResolution(resolution, card, traversal));
     } finally {
       closeRepository(repository);
     }
@@ -728,12 +743,12 @@ function closeRepository(repository: GraphRepository): void {
   repository.close();
 }
 
-function printResult(json: boolean | undefined, value: unknown, text: string): void {
+function printResult(json: boolean | undefined, value: unknown, text: string | (() => string)): void {
   if (json) {
     console.log(JSON.stringify(value, null, 2));
     return;
   }
-  console.log(text);
+  console.log(typeof text === "function" ? text() : text);
 }
 
 interface UsageGuide {
@@ -1131,9 +1146,13 @@ function formatMetric(value: number): string {
   return value.toFixed(2);
 }
 
-function nodeResolutionJson(resolution: NodeResolution, card?: KnowledgeCard): unknown {
+function nodeResolutionJson(resolution: NodeResolution, card?: KnowledgeCard, traversal?: NodeTraversal): unknown {
   if (resolution.status === "found") {
-    return card ? { ...resolution.node, card } : resolution.node;
+    return {
+      ...resolution.node,
+      ...(card ? { card } : {}),
+      ...(traversal ? { traversal } : {})
+    };
   }
   if (resolution.status === "ambiguous") {
     return { error: resolution.error, query: resolution.query, candidates: resolution.candidates };
@@ -1141,11 +1160,12 @@ function nodeResolutionJson(resolution: NodeResolution, card?: KnowledgeCard): u
   return { error: resolution.error, query: resolution.query };
 }
 
-function formatNodeResolution(resolution: NodeResolution, card?: KnowledgeCard): string {
+function formatNodeResolution(resolution: NodeResolution, card?: KnowledgeCard, traversal?: NodeTraversal): string {
   if (resolution.status === "found") {
     return [
       `${resolution.node.kind}: ${resolution.node.label}`,
-      card ? formatKnowledgeCard(card) : ""
+      card ? formatKnowledgeCard(card) : "",
+      traversal ? formatNodeTraversal(traversal) : ""
     ].filter(Boolean).join("\n\n");
   }
   if (resolution.status === "ambiguous") {
@@ -1174,6 +1194,13 @@ function parseSearchQueryMode(value: string): SearchQueryMode {
     return value;
   }
   throw new Error(`Expected query mode to be one of auto, keyword, or semantic; got ${value}`);
+}
+
+function parsePreferredDocumentType(value: string): DocumentKind {
+  if (isDocumentKind(value)) {
+    return value;
+  }
+  throw new Error(`Expected one of ${DOCUMENT_KINDS.join(", ")} for --prefer-type, got ${value}`);
 }
 
 function parseContextPackingStrategy(value: string): ContextPackingStrategy {

@@ -1,4 +1,4 @@
-import type { EdgeKind, GraphDocument, GraphEdge, GraphEntity, MDGraphConfig, Provenance, SearchResult, SourceRef, TrustTier } from "../types.js";
+import type { DocumentKind, EdgeKind, GraphDocument, GraphEdge, GraphEntity, MDGraphConfig, Provenance, SearchResult, SourceRef, TrustTier } from "../types.js";
 import { GraphRepository, type ChunkSearchRow, type NodeRecord } from "../db/repositories.js";
 import { explainSearchGraphAsync, searchGraph, type SearchOptions } from "./search.js";
 import type { EmbeddingDiagnostic } from "../semantic/provider.js";
@@ -118,6 +118,7 @@ export interface ContextPackingSelection {
 
 interface ContextCandidate extends ContextItem {
   chunkId?: string;
+  documentType: DocumentKind;
   documentStatus: string;
   trustTier: TrustTier;
   trustTierDeclared: boolean;
@@ -134,6 +135,7 @@ interface ExpansionQueueItem {
 }
 
 export interface ContextBuildOptions {
+  preferType?: DocumentKind;
   debug?: boolean;
   maxChars?: number;
   knownFiles?: string[];
@@ -222,7 +224,8 @@ export function buildContextFromSearchResults(
     maxChars,
     options.mode,
     packingStrategy,
-    mmrLambdaOrDefault(options.mmrLambda)
+    mmrLambdaOrDefault(options.mmrLambda),
+    options.preferType
   );
   const hinted = addAgentHints(packed.result, knownFiles);
   const result = semanticDiagnostic ? { ...hinted, semanticDiagnostic } : hinted;
@@ -332,6 +335,7 @@ function candidateFromKnownRow(row: ChunkSearchRow, reason: string, index: numbe
     content: row.chunk.content,
     nodeId: row.section?.id ?? row.document.id,
     documentId: row.document.id,
+    documentType: row.document.type,
     documentStatus: row.document.status,
     trustTier: row.document.trustTier,
     trustTierDeclared: hasDeclaredTrustTier(row.document),
@@ -453,6 +457,7 @@ function collectContextCandidates(
           content: row.chunk.content,
           nodeId: row.section?.id ?? row.document.id,
           documentId: row.document.id,
+          documentType: row.document.type,
           documentStatus: row.document.status,
           trustTier: row.document.trustTier,
           trustTierDeclared: hasDeclaredTrustTier(row.document),
@@ -581,10 +586,11 @@ function packContext(
   maxChars: number,
   mode: ContextAutoMode | undefined,
   packingStrategy: ContextPackingStrategy,
-  mmrLambda: number
+  mmrLambda: number,
+  preferType?: DocumentKind
 ): PackedContext {
   const ranking = packingStrategy === "mmr"
-    ? rankCandidatesWithMmr(repository, config, candidates, mmrLambda)
+    ? rankCandidatesWithMmr(repository, config, candidates, mmrLambda, preferType)
     : { candidates, redundancySkippedItems: 0 };
   const items: ContextItem[] = [];
   let usedChars = 0;
@@ -606,6 +612,11 @@ function packContext(
   const deferred: ContextCandidate[] = [];
 
   const ordered = [...ranking.candidates];
+  if (preferType && packingStrategy !== "mmr") {
+    prioritizeFirstDirect(ordered, preferType, (candidate) => candidate);
+  }
+  const firstDirect = preferType ? ordered.find((candidate) => candidate.direct && !candidate.known) : undefined;
+  const preferredDirect = firstDirect?.documentType === preferType ? firstDirect : undefined;
   for (let index = 0; index < ordered.length; index += 1) {
     const candidate = ordered[index];
     const remaining = maxChars - usedChars;
@@ -613,16 +624,19 @@ function packContext(
       budgetSkippedItems += ordered.length - index;
       break;
     }
-    const available = candidate.known
+    const allocated = candidate.known
       ? Math.min(remaining, (knownBudgets.get(candidate.path) ?? 0) - (knownUsed.get(candidate.path) ?? 0))
       : Math.min(remaining, candidate.direct ? directBudgets?.get(candidate.nodeId) ?? directSectionBudget : remaining);
+    const preferred = candidate === preferredDirect;
+    // A balanced allocation can round the preferred candidate down to zero.
+    const available = preferred && allocated === 0 ? remaining : allocated;
     if (available <= 0) {
       if (candidate.known) deferred.push({ ...candidate, known: false });
       else budgetSkippedItems += 1;
       if (index === ordered.length - 1) ordered.push(...deferred.splice(0));
       continue;
     }
-    const excerpt = contextExcerpt(candidate, query, available);
+    const excerpt = contextExcerpt(candidate, query, available, preferred ? remaining : undefined);
     const content = excerpt.content;
     if (!content) {
       budgetSkippedItems += 1;
@@ -643,7 +657,9 @@ function packContext(
       title: candidate.title,
       heading: candidate.heading,
       lines: excerpt.lines,
-      reason: candidate.reason,
+      reason: preferred
+        ? `${candidate.reason}; preferred document type: ${preferType}`
+        : candidate.reason,
       matchedEntities: candidate.matchedEntities,
       edgePath: candidate.edgePath,
       sourceRefs: candidate.sourceRefs,
@@ -738,11 +754,29 @@ interface MmrRanking {
   redundancySkippedItems: number;
 }
 
+// Move one item within the direct tier, preserving the active strategy's order for all others.
+function prioritizeFirstDirect<T>(ordered: T[], preferType: DocumentKind, candidateOf: (entry: T) => ContextCandidate): void {
+  const first = ordered.findIndex((entry) => {
+    const candidate = candidateOf(entry);
+    return candidate.direct && !candidate.known;
+  });
+  if (first < 0) return;
+  const preferred = ordered.findIndex((entry, index) => {
+    const candidate = candidateOf(entry);
+    return index >= first && candidate.direct && !candidate.known && candidate.documentType === preferType;
+  });
+  if (preferred > first) {
+    const [entry] = ordered.splice(preferred, 1);
+    ordered.splice(first, 0, entry);
+  }
+}
+
 function rankCandidatesWithMmr(
   repository: GraphRepository,
   config: MDGraphConfig,
   candidates: ContextCandidate[],
-  lambda: number
+  lambda: number,
+  preferType?: DocumentKind
 ): MmrRanking {
   if (!candidates.length) {
     return {
@@ -766,6 +800,7 @@ function rankCandidatesWithMmr(
   let redundancySkippedItems = 0;
   const maximumScore = Math.max(...candidates.map((candidate) => Math.max(0, candidate.score)), 1);
 
+  let pendingPreference = preferType;
   while (remaining.length) {
     const scored = remaining.map((entry) => {
       const queryRelevance = clamp01(Math.max(0, entry.candidate.score) / maximumScore);
@@ -788,6 +823,9 @@ function rankCandidatesWithMmr(
       || right.queryRelevance - left.queryRelevance
       || left.order - right.order
     ));
+    if (pendingPreference && !scored[0].candidate.known) {
+      prioritizeFirstDirect(scored, pendingPreference, (entry) => entry.candidate);
+    }
     const best = scored[0];
     const remainingIndex = remaining.findIndex((entry) => entry.order === best.order);
     remaining.splice(remainingIndex, 1);
@@ -798,6 +836,7 @@ function rankCandidatesWithMmr(
       continue;
     }
 
+    if (!best.candidate.known) pendingPreference = undefined;
     selected.push(best.candidate);
     selections.push({
       nodeId: best.candidate.nodeId,
@@ -893,6 +932,7 @@ function candidateFromSearchResult(result: SearchResult): ContextCandidate {
     content: result.content,
     nodeId: result.section?.id ?? result.document.id,
     documentId: result.document.id,
+    documentType: result.document.type,
     documentStatus: result.document.status,
     trustTier: result.document.trustTier,
     trustTierDeclared: hasDeclaredTrustTier(result.document),
@@ -928,7 +968,12 @@ function addCandidate(candidates: Map<string, ContextCandidate>, candidate: Cont
   }
 }
 
-function contextExcerpt(candidate: ContextCandidate, query: string, maxChars: number): Pick<ContextItem, "content" | "lines"> {
+function contextExcerpt(
+  candidate: ContextCandidate,
+  query: string,
+  maxChars: number,
+  preferredRemaining?: number
+): Pick<ContextItem, "content" | "lines"> {
   if (candidate.content.length <= maxChars) return { content: candidate.content, lines: candidate.lines };
   const tokens = uniqueStrings(ftsQueryGroups(query).flat());
   const paragraphs = [...candidate.content.matchAll(/[^\n]+(?:\n(?!\n)[^\n]+)*/gu)];
@@ -937,8 +982,22 @@ function contextExcerpt(candidate: ContextCandidate, query: string, maxChars: nu
     content: match[0],
     score: tokens.filter((token) => match[0].toLowerCase().includes(token)).length
   })).sort((left, right) => right.score - left.score || left.offset - right.offset)[0];
-  const start = best?.score ? best.offset : 0;
-  const content = trimToBudget(candidate.content.slice(start), maxChars);
+  let start = best?.score ? best.offset : 0;
+  let content = trimToBudget(candidate.content.slice(start), maxChars);
+  if (preferredRemaining !== undefined && (
+    !content.trim() || (content === "..." && !candidate.content.startsWith(content, start))
+  )) {
+    // Use a short original excerpt if the normal slice only fits the truncation marker.
+    const fittingCharacter = preferredRemaining === 1 ? /[^\s\u{10000}-\u{10FFFF}]/u : /\S/u;
+    const suffixMatch = fittingCharacter.exec(candidate.content.slice(start));
+    const offset = suffixMatch ? start + suffixMatch.index : fittingCharacter.exec(candidate.content)?.index;
+    if (offset !== undefined) {
+      start = offset;
+      content = trimToBudget(candidate.content.slice(start), Math.min(preferredRemaining, 3));
+    } else {
+      content = "";
+    }
+  }
   const firstLine = candidate.lines ? candidate.lines.start + candidate.content.slice(0, start).split("\n").length - 1 : undefined;
   return {
     content,

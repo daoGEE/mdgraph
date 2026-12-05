@@ -4,6 +4,13 @@ All notable changes to MDGraph are documented here. MDGraph follows semantic ver
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-05
+
+### Added
+
+- Use `mdgraph context --prefer-type` or MCP `preferType` to read the best direct match of a chosen document type first. Known files retain priority, and both packing strategies preserve the preferred excerpt when the remaining character budget is tight.
+- Follow incoming or outgoing relationships from one node with `mdgraph node` or MCP `mdgraph_node`. Set direction, depth and result limit to find manuals that cite a source file and guides that link to those manuals. Each hop reports its original edge and provenance, preserves section anchors, and identifies when traversal continues through another part of the same document.
+
 ## 1.2.3 - 2026-12-05
 
 ### Fixed

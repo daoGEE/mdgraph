@@ -109,6 +109,8 @@ Two-process alternative:
 4. `mdgraph_context` with the task text, `knownFiles`, and `maxChars` when the host budget is tight
 5. `mdgraph_node` or raw file reads only for the exact documents that still need inspection
 
+To discover affected documentation from one known source file, run `mdgraph node src/example.ts --direction in --depth 2` or call `mdgraph_node` with `{"query":"src/example.ts","direction":"in","depth":2}`. The first hop identifies manuals that cite the file. The second hop identifies guides that link to those manuals, including links to specific headings. Each step identifies the underlying relationship and its source.
+
 Relationship question:
 
 1. `mdgraph_search` for each side if names are fuzzy

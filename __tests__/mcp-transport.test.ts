@@ -93,6 +93,38 @@ describe("serve --mcp --no-watch", () => {
     expect(fs.readdirSync(storage)).toEqual(entries);
   });
 
+  it("returns the same preferred evidence and anchored traversal in the CLI and stdio tools", async () => {
+    const { root, scratch } = readonlyFixture();
+    fs.writeFileSync(path.join(root, "guide.md"), [
+      "---", "type: runbook", "---", "# Guide", "", "## Setup", "",
+      "Follow the [recovery procedure](#recovery).", "", "## Recovery", "",
+      "For Snapshotword, restart the watcher.", ""
+    ].join("\n"));
+    await indexProject(root);
+
+    function cli(...args: string[]) {
+      const run = spawnSync(process.execPath, [path.resolve("dist/bin/mdgraph.js"), ...args, "--path", root, "--json"], {
+        encoding: "utf8", timeout: 5000
+      });
+      expect(run.status, run.stderr).toBe(0);
+      return JSON.parse(run.stdout);
+    }
+
+    const context = cli("context", "Snapshotword", "--prefer-type", "runbook");
+    const node = cli("node", "guide.md#setup", "--direction", "out", "--depth", "1");
+    expect(context.items[0]).toMatchObject({ path: "guide.md", content: expect.stringContaining("restart the watcher") });
+    expect(node.traversal.paths).toContainEqual({ steps: [expect.objectContaining({
+      fromLabel: "guide.md#setup", toLabel: "guide.md#recovery", edgeKind: "LINKS_TO", provenance: "markdown_link"
+    })] });
+
+    const responses = serveReadonly(root, scratch, [
+      ["mdgraph_context", { query: "Snapshotword", preferType: "runbook", maxChars: context.maxChars }],
+      ["mdgraph_node", { query: "guide.md#setup", direction: "out", depth: 1 }]
+    ]);
+    expect(responses[0].result?.structuredContent).toHaveProperty("context.items", context.items);
+    expect(responses[1].result?.structuredContent).toHaveProperty("node", node);
+  });
+
   it("reads committed changes from a live WAL without modifying source files", async () => {
     const { root, scratch, storage } = readonlyFixture();
     await indexProject(root);

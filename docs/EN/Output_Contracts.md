@@ -79,6 +79,8 @@ When semantic retrieval is requested but cannot run, `search` still returns FTS5
 - `semanticDiagnostic`: optional provider fallback details; absent when semantic retrieval was not requested or completed normally.
 - `items`: context items with `nodeId`, `documentId`, optional `sectionId`, optional `anchor`, `path`, `title`, optional `heading`, optional `lines`, `reason`, `matchedEntities`, optional `edgePath`, optional `sourceRefs`, optional `riskNotes`, optional `cardSummary`, optional `truncated`, and `content`.
 
+When a document type preference selects the first direct hit, its `reason` keeps the retrieval evidence and appends `preferred document type: <type>`.
+
 `truncated: true` identifies a partial section. Its `lines` cover the returned excerpt; the retained section identity and anchor resolve the complete source. Known-file evidence shares the same `maxChars` budget with ordinary search and graph evidence. The budget excludes JSON keys, reasons, paths, other metadata, and text-format headings; it is not a token budget or a limit on the serialized MCP response.
 
 `cardSummary` is an experimental deterministic Knowledge Card summary. It is added only to the highest-ranked packed items when the original document content leaves spare budget; it is omitted if the complete summary does not fit, preserving original content and recovery fields.
@@ -151,6 +153,14 @@ Plan and brief output is deterministic for the same graph and source state. Stat
 `mdgraph node <query> --json` returns the resolved node record when found:
 
 - `id`, `label`, `kind`, `data`, and optional experimental `card` for document, section, entity, and source-ref nodes.
+
+Supply any of `--direction in|out`, `--depth N`, or `--limit N` to include a `traversal` object in the resolved node. The MCP `mdgraph_node` tool accepts `direction`, `depth`, and `limit` and returns the same object under `structuredContent.node.traversal`. Traversal defaults to incoming relationships, one hop, and 50 paths. Depth and limit are positive integers.
+
+`traversal.paths` is breadth-first. Each path contains ordered `steps` with the stored edge ID, kind, provenance, confidence and original endpoints (`edgeFromId`, `edgeToId`). The fields `fromId`, `toId`, `fromLabel`, `toLabel` and `traversalDirection` describe the actual walk. Document labels are paths and section labels include their anchors. A document includes relationships attached to its headings. An explicit starting anchor selects only that section's edges. A reached section retains its exact endpoint in the evidence and its document supplies the next hop. Section containment is structural and does not consume a hop.
+
+A `LINKS_TO` edge between two headings in the same document counts as a hop. If a step starts at another heading or at the document node instead of the preceding endpoint, `viaDocument` gives the document ID and path used to continue. This also applies when the first edge starts in a heading of the requested document. The text view prints this transition before the edge.
+
+Distinct edges into the same document retain their evidence. Each document expands once from its first shortest path, and paths skip returns to ancestor documents or nodes. When another eligible path exceeds the result limit, `truncated` is true. Increase `limit` to retrieve more paths within the requested depth. Each returned path carries its full chain of evidence. On deep graphs, choose both `depth` and `limit` to control response size.
 
 `card` is a deterministic, non-persisted query projection with `nodeId`, `kind`, `label`, `summary`, `definitions`, `sourceRefs`, `relatedDocuments`, `evidence`, and optional omission counts in `truncated`. Arrays are stably ordered and retain node IDs, paths, edge kinds, provenance, confidence, anchors, or line ranges where applicable. Chunk nodes retain their existing shape without a card.
 

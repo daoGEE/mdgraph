@@ -79,6 +79,8 @@
 - `semanticDiagnostic`：可选 provider 降级详情；未请求 semantic retrieval 或正常完成时不出现。
 - `items`：上下文条目，包含 `nodeId`、`documentId`、可选 `sectionId`、可选 `anchor`、`path`、`title`、可选 `heading`、可选 `lines`、`reason`、`matchedEntities`、可选 `edgePath`、可选 `sourceRefs`、可选 `riskNotes`、可选 `cardSummary`、可选 `truncated` 和 `content`。
 
+文档类型偏好选中的首个直接命中条目会在 `reason` 中保留原检索依据，并附上 `preferred document type: <type>`。
+
 `truncated: true` 表示只返回了部分章节。`lines` 对应实际返回片段，保留的章节身份和锚点可定位完整原文。已知文件证据与普通搜索、图扩展证据共享同一个 `maxChars` 预算。 预算不计 JSON 字段名、原因、路径等 metadata 或文本格式标题；它不是 token 预算，也不是整个序列化 MCP 响应的长度上限。
 
 `cardSummary` 是实验性的确定性 Knowledge Card 摘要。只有原始文档内容装入后仍有剩余预算时，才会为排名最高的已选条目增加该字段；预算不足以容纳完整摘要时省略它，不会挤掉原始内容或恢复字段。
@@ -151,6 +153,14 @@ Stale index、lexical-hash provider、当前 profile vector coverage 不完整�
 `mdgraph node <query> --json` 在找到节点时返回：
 
 - `id`、`label`、`kind`、`data`，以及 document、section、entity、source-ref 节点可选的实验性 `card`。
+
+为 `node` 指定 `--direction in|out`、`--depth N` 或 `--limit N` 中任一参数，返回的节点就会附带 `traversal`。MCP 工具 `mdgraph_node` 接受同名参数 `direction`、`depth`、`limit`，在 `structuredContent.node.traversal` 中返回相同内容。默认沿入向关系查一跳，最多返回 50 条路径。深度和条数使用正整数。
+
+`traversal.paths` 按跳数从少到多排列。每条路径的 `steps` 按遍历顺序保留各跳的边 ID、关系类型、来源、置信度和边的原始端点（`edgeFromId`、`edgeToId`）。`fromId`、`toId`、`fromLabel`、`toLabel` 和 `traversalDirection` 表示实际走过的方向。文档标签使用路径，章节标签包含锚点。查询文档时一并检查各章节承载的关系，指定起始锚点时只从该章节出发。到达某一章节后保留该章节的证据，下一跳从它所属的文档继续。文档与章节的包含关系不占跳数。
+
+同一文档中不同章节之间的显式 `LINKS_TO` 计作一跳。如果从起点或上一跳终点所在的文档继续，经该文档的其他章节或文档节点取到下一条边，`viaDocument` 会给出这次衔接所用的文档 ID 和路径。文本输出会在对应的边前标明这份文档。
+
+指向同一文档的不同边分别保留。每份文档只沿首次到达的最短路径继续展开，遇到本路径上已经经过的文档或节点就跳过。若还有符合条件的路径超出条数限制，`truncated` 为 true。可提高 `limit` 查看当前深度内的更多路径。每条路径都包含完整的逐跳证据。查询较深的图时，可同时调整 `depth` 和 `limit` 控制响应大小。
 
 `card` 是确定性、非持久化的查询投影，包含 `nodeId`、`kind`、`label`、`summary`、`definitions`、`sourceRefs`、`relatedDocuments`、`evidence`，以及可选的 `truncated` 省略计数。数组采用稳定顺序，并在适用处保留 node ID、path、edge kind、provenance、confidence、anchor 或 line range。Chunk 节点保持原有形状，不附加 Card。
 

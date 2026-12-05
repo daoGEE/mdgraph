@@ -1,4 +1,4 @@
-import { EDGE_WEIGHTS, type EdgeKind } from "../types.js";
+import { EDGE_WEIGHTS, isDocumentKind, type EdgeKind } from "../types.js";
 
 export const STRUCTURED_QUERY_DEFAULT_LIMIT = 50;
 export const STRUCTURED_QUERY_MAX_LIMIT = 500;
@@ -6,7 +6,6 @@ const STRUCTURED_QUERY_MAX_LENGTH = 10_000;
 const STRUCTURED_QUERY_MAX_TOKENS = 256;
 const STRUCTURED_QUERY_MAX_DEPTH = 24;
 const STRUCTURED_QUERY_MAX_PREDICATES = 64;
-const DOCUMENT_KINDS = new Set(["spec", "design", "adr", "api", "runbook", "incident", "meeting", "guide", "memory", "other"]);
 const TRUST_TIERS = new Set(["authored", "generated", "validated", "external", "untrusted"]);
 
 export const STRUCTURED_QUERY_HEALTH_VALUES = [
@@ -375,7 +374,7 @@ function validatePredicate(predicate: StructuredQueryPredicate): void {
   if ((predicate.field === "updated" || predicate.field === "indexed") && !validDateValue(predicate.value)) {
     throw new StructuredQuerySyntaxError(`Field '${predicate.field}' requires YYYY-MM-DD or an ISO timestamp`, 0);
   }
-  if (predicate.field === "type" && !DOCUMENT_KINDS.has(predicate.value)) {
+  if (predicate.field === "type" && !isDocumentKind(predicate.value)) {
     throw new StructuredQuerySyntaxError(`Unknown document type '${predicate.value}'`, 0);
   }
   if (predicate.field === "trust" && !TRUST_TIERS.has(predicate.value)) {
