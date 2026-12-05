@@ -127,7 +127,7 @@ Stale index、lexical-hash provider、当前 profile vector coverage 不完整�
 
 `mdgraph wiki plan --out <file> --json` 写入确定性 plan，并返回 `out` 与 `plan`。Plan 包含：
 
-- `format: "mdgraph-wiki-plan"`、`formatVersion: 1`、`graphHash` 和 `sourceHash`。
+- `format: "mdgraph-wiki-plan"`、`formatVersion: 2`、`wikiDir`、`graphHash` 和 `sourceHash`。
 - `pages`：稳定页面记录，包含 `id`、`title`、相对于 Wiki 的安全 `path`、可选 `parentId`、`purpose`、`audience`、`outline`、`documentIds`、项目相对 `sourceRefs`、`evidenceQueries` 和页面局部 `evidenceHash`。
 
 `mdgraph wiki brief <page-id> --plan <file> --json` 返回：
@@ -153,6 +153,8 @@ Stale index、lexical-hash provider、当前 profile vector coverage 不完整�
 - `id`、`label`、`kind`、`data`，以及 document、section、entity、source-ref 节点可选的实验性 `card`。
 
 `card` 是确定性、非持久化的查询投影，包含 `nodeId`、`kind`、`label`、`summary`、`definitions`、`sourceRefs`、`relatedDocuments`、`evidence`，以及可选的 `truncated` 省略计数。数组采用稳定顺序，并在适用处保留 node ID、path、edge kind、provenance、confidence、anchor 或 line range。Chunk 节点保持原有形状，不附加 Card。
+
+同一查询匹配多份文档时，返回 `error: "ambiguous_document"`、`query` 和 `candidates`。每个候选包含 `kind`、`id`、`documentPath` 和 `title`。可用带扩展名的精确路径重试，查询章节时保留锚点。若 trace 的端点有歧义，结果为 `found: false`，`message` 中列出候选路径。
 
 当章节查询有歧义时，返回：
 
@@ -328,6 +330,8 @@ Diff 只比较 Markdown 图记录、source refs 和 doctor warning codes。它�
 - `summary`：`documents`、`orphanDocs`、`deadLinks`、`staleSourceRefs`、`missingDefinitions`、`weaklyLinkedDocs`、`possibleContradictions`、`contentRisks` 和 `staleIndex`。
 - `staleIndex`：`stale`、`recommendation` 和 `issues`。
 - 问题数组：`orphanDocs`、`deadLinks`、`staleSourceRefs`、`missingDefinitions`、`weaklyLinkedDocs`、`possibleContradictions` 和 `contentRisks`。
+
+有重复身份或歧义引用时，`summary.duplicateDocumentIdentities` 和 `summary.ambiguousReferences` 分别统计冲突组数和歧义引用数，对应计数为零时省略。`warnings` 中的 `document.duplicate_identity` 列出冲突文件，`link.ambiguous` 列出引用来源和候选路径。若候选来自上次成功解析的快照，`retainedCandidatePaths` 会列出其路径。
 
 `mdgraph doctor --strict` 保持相同输出形状。当 `summary` 中除 `documents` 外的任一问题计数大于零时，以非零状态退出。
 

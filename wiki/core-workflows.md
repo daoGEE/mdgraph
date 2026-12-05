@@ -1,6 +1,6 @@
 ---
 wiki_id: core-workflows
-evidence_hash: 874323b9d635caf762ddf252f09eb8a05f3ccd85a8037cc1db1ddd93e9e9b1db
+evidence_hash: 93c0987ce8c9427d8c6b54093b263461af18dc0d8fa759f50a84d13cb36d42ee
 source_docs:
   - docs/ZH/Retrieval_and_Context.md
   - docs/ZH/Structured_Query_and_Relationships.md
@@ -16,6 +16,7 @@ source_docs:
   - docs/EN/Operations.md
 source_refs:
   - src/bin/mdgraph.ts
+  - src/db/connection.ts
   - src/db/repositories.ts
   - src/db/schema.sql
   - src/extraction/entity-extractor.ts
@@ -28,6 +29,7 @@ source_refs:
   - src/query/structured-query.ts
   - src/query/trace.ts
   - src/relationships/derive-related.ts
+  - src/scanner/gitignore.ts
   - src/semantic/ollama-provider.ts
   - src/semantic/provider-registry.ts
   - src/semantic/provider.ts
@@ -56,6 +58,8 @@ mdgraph status --freshness --path /project
 
 Use `--full` when a rebuild and compaction are required. Add `--semantic` only when an explicitly configured provider should create vectors; lexical, entity, and graph retrieval remain available without it.
 
+Indexing applies the configured include/exclude patterns and, by default, ordered `.gitignore` rules. To index MDX files, set `index.parseMdx` and make sure your document patterns include them. Review skipped paths in the index result and rerun indexing after repairing them.
+
 ## Start a coding task
 
 For a task that crosses design documents, ADRs, runbooks, APIs, or known source paths:
@@ -70,7 +74,7 @@ Context is usually the best first call because it combines ranking, bounded grap
 ## Locate and explain graph facts
 
 - Use `search` when the target name or path is fuzzy. Results retain score, reason, matched entities, and content.
-- Use `node` for a known document title/path, section path and anchor, entity, source ref, or graph ID. Its Card summarizes graph facts without copying chunk prose.
+- Use `node` for a known document title or path, section path and anchor, entity, source ref, or graph ID. Its Card summarizes graph facts without copying chunk prose. If a title or ID is ambiguous, choose an exact path from the candidates. Include the extension to distinguish files such as `design.md` and `design.mdx`.
 - Use `trace` to explain how two resolved nodes relate. Each step reports edge direction, kind, provenance, and confidence.
 - Use structured `query` for experimental governance predicates over stored document metadata; it is separate from natural-language search.
 
@@ -80,7 +84,7 @@ Context is usually the best first call because it combines ranking, bounded grap
 
 ## Connect an agent
 
-`mdgraph serve --mcp --path /project` starts the five-tool stdio server and keeps documentation fresh with integrated watch mode by default. `--no-watch` provides a read-only server, and a separate `mdgraph watch` process is also supported.
+`mdgraph serve --mcp --path /project` starts the five-tool stdio server and keeps documentation fresh with integrated watch mode by default. Use `--no-watch` to serve an existing index read-only. Run `mdgraph index --path /project` separately for manual refreshes, or supervise `mdgraph watch --path /project` as a separate process. See [Operations and Troubleshooting](operations.md#keep-the-index-fresh) if the read-only server reports that an older index needs a rebuild.
 
 The agent pack contains host examples, shared instructions, focused prompts, and the `wiki-authoring` skill. Host agents should use MDGraph for documentation context and normal source tools for implementation evidence.
 
@@ -95,7 +99,7 @@ mdgraph wiki brief architecture --plan .mdgraph/wiki-plan.next.json --json --pat
 mdgraph wiki verify wiki --plan .mdgraph/wiki-plan.next.json --json --path /project
 ```
 
-Plan defines evidence-backed pages. Brief scopes one authoring task. Status reports impact without writing. Verify checks maintenance front matter, current evidence, source paths, and relative links. The host agent writes prose and preserves correct user edits.
+Plan defines evidence-backed pages and preserves authored selections when refreshed with `--from`. Brief scopes one authoring task. Status reports impact without writing. Verify checks maintenance front matter, current evidence, source paths, and relative links within the Wiki. The host agent writes prose and preserves correct user edits.
 
 ## Boundaries
 

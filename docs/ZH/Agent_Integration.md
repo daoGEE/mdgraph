@@ -68,6 +68,8 @@ mdgraph init --path /absolute/path/to/project --docs "docs/**/*.md"
 
 如果宿主没有继承终端的 `PATH`，请用 `which mdgraph`（macOS/Linux）或 `where mdgraph`（Windows）返回的绝对路径替换 `mdgraph`。开发场景仍可使用源码 checkout 构建出的 `dist/bin/mdgraph.js`。
 
+需要独立管理索引时，可分别运行 `mdgraph watch --path <项目目录>` 和 `mdgraph serve --mcp --no-watch --path <项目目录>`。只读归档也可以单独启动后者。临时空间和旧索引恢复步骤见[运行说明](Operations.md#增量一致性与监听配置)。
+
 ## 宿主说明
 
 | 宿主 | 配置形态 | 回退指南 |

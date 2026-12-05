@@ -1,6 +1,6 @@
 ---
 wiki_id: reference
-evidence_hash: c3ec2a257aed83db744060a6e3340634e92addbff4f1b2b7b58c4cc7a95f65a0
+evidence_hash: 1df5893c3be231bde9f93988bf774ec0c85157eb8ebeed29bfecf2428dcc1000
 source_docs:
   - docs/EN/Output_Contracts.md
   - docs/EN/Public_Contracts.md
@@ -15,6 +15,7 @@ source_docs:
   - docs/ZH/Public_Contracts_1.0.md
   - docs/ZH/README.md
 source_refs:
+  - src/analysis/doctor.ts
   - src/bin/mdgraph.ts
   - src/db/repositories.ts
   - src/db/schema.sql
@@ -22,6 +23,7 @@ source_refs:
   - src/mcp/tools.ts
   - src/query/context-builder.ts
   - src/query/knowledge-card.ts
+  - src/query/node-resolution.ts
   - src/query/structured-query-executor.ts
   - src/query/structured-query.ts
   - src/relationships/derive-related.ts
@@ -42,7 +44,7 @@ source_refs:
 
 | Workflow | Commands |
 |---|---|
-| Setup and lifecycle | `init`, `index`, `status`, `watch`, `serve --mcp` |
+| Setup and lifecycle | `usage`, `init`, `index`, `status`, `watch`, `serve --mcp` |
 | Retrieval | `search`, `context`, `node`, `trace`, `eval` |
 | Governance and health | `query`, `doctor`, `diff`, `report` |
 | Interoperability | `export`, `import graphjson --verify`, `bundle create/verify` |
@@ -69,9 +71,13 @@ Wiki, doctor, structured query, exports, and relationship derivation remain CLI 
 
 Generated `.mdgraph` database and workflow artifacts are local state. The configuration file remains trackable.
 
+`index.followGitignore` defaults to `true`. Ordered per-directory `.gitignore` rules apply to tracked and untracked documents alongside MDGraph's include patterns and exclusions. Set `index.parseMdx` to `true` to index MDX files that match the document patterns.
+
 ## Output and evidence contracts
 
 Search results retain document, optional section, score, reason, content, matched entities, and optional semantic metadata. Context results retain budget, packing metadata, item recovery IDs/paths/anchors/lines, source refs, risk notes, edge paths, optional Card summaries, and content.
+
+Ambiguous document lookups return `ambiguous_document` with the original query and candidate `kind`, `id`, `documentPath`, and `title`. An ambiguous trace endpoint returns `found: false` with candidate paths in its message. For doctor, `document.duplicate_identity` lists conflicting files and `link.ambiguous` lists the source and candidate paths. Doctor can identify which candidates came from their last successful parse in `retainedCandidatePaths`.
 
 Knowledge Cards are experimental stable-additive projections on supported `node` results. New WikiPlan artifacts use format version 2; version 1 remains readable and can be migrated with an explicit Wiki directory. WikiPageBrief, WikiStatus, and WikiVerification retain version 1 with additive evidence and maintenance fields. Verification issues contain a code, message, recovery action, and page/path evidence when available.
 

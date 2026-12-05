@@ -1,8 +1,8 @@
 {
   "format": "mdgraph-wiki-plan",
   "formatVersion": 2,
-  "graphHash": "e19147868f00794b407d56bb2bf33f8e10366c7ea512f92df1ae2413d784d996",
-  "sourceHash": "ecfbe294370a993a85dd79e99087f0b3ce79def53e75b4f9c562ccea3149d689",
+  "graphHash": "11494b80b923dbbfa43024f99e0e30313018b1f35594641d4c1e34157d212325",
+  "sourceHash": "2c22c1327aedb2ee5f7ea6d4669ccc503fd26a424f64703487ffb893c1dd0cda",
   "wikiDir": "wiki",
   "strictFreshness": {
     "state": "fresh",
@@ -41,18 +41,18 @@
         "product positioning and non-goals",
         "installation indexing first query"
       ],
-      "evidenceHash": "d4d27e529d50265d016722f319d49ff3e3e7d5d9f0ec46811ba58fbf4fd34cb3",
+      "evidenceHash": "43b8498bcaba6d76c255ef6a981afde03be0a2e573be1a37f06cde28eed4fed5",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:8f67f633956bd089da71",
             "path": "README-ZH.md",
-            "hash": "84002417473875d4c4dd680272682903f165679306477c257d14f457f442f57e"
+            "hash": "bcb78e34d847de262d637cab0fe1683282f3244fab6ed91a837080bc23fec15d"
           },
           {
             "id": "document:74000154224547605c60",
             "path": "README.md",
-            "hash": "045dc937af93cf8a22d47c0a2208e60f4ca0e05a35d6355692f0a202086e91d6"
+            "hash": "156d1bfb0cf0ecf53ebfe5b3babd4971d1b648bfa3acddbc7004444043524842"
           },
           {
             "id": "document:07bb28e88d8cc03adc77",
@@ -77,12 +77,12 @@
           {
             "id": "document:5b0890d463a3c226ce10",
             "path": "CHANGELOG.md",
-            "hash": "de607cf1b131d65f07fb941e0e83f5581579244cfd5e323b50fedec13ffe827d"
+            "hash": "88ad1fdb4008801a648f932aa880dbf6a9bd3df543f2d310d1c0053297330625"
           },
           {
             "id": "document:69a08c1c5ece0db00859",
             "path": "CONTRIBUTING.md",
-            "hash": "388afd681f61fc5533ae146899c94abac9ac73157b459d5ee3980be9b28603d7"
+            "hash": "387e0ffcca860aaae322750f187c4d6f1a49ec0948fb580a099fde2c57e5f80e"
           },
           {
             "id": "document:6a962343f9021c7586ee",
@@ -92,7 +92,7 @@
           {
             "id": "document:b45317a7f85feff6dd28",
             "path": "agent-pack/mdgraph-agent-instructions.md",
-            "hash": "e3d3a502a89a3f914aa45802129cbe4be277e811576bad6d1fb820bc773c7b5b"
+            "hash": "cb7309ac01eb452704ef7013de967b67cf6940ff6b1058c660fbbe236681dbe3"
           },
           {
             "id": "document:393ed3620976eee70c58",
@@ -139,11 +139,15 @@
       ],
       "sourceRefs": [
         "src/bin/mdgraph.ts",
+        "src/bundle/bundle.ts",
+        "src/db/connection.ts",
         "src/db/repositories.ts",
         "src/db/schema.sql",
         "src/extraction/entity-extractor.ts",
         "src/indexer.ts",
         "src/mcp/tools.ts",
+        "src/parser/document-identities.ts",
+        "src/parser/parse-cache.ts",
         "src/query/context-builder.ts",
         "src/query/knowledge-card.ts",
         "src/query/search.ts",
@@ -151,6 +155,7 @@
         "src/query/structured-query.ts",
         "src/query/trace.ts",
         "src/relationships/derive-related.ts",
+        "src/scanner/gitignore.ts",
         "src/semantic/ollama-provider.ts",
         "src/semantic/provider-registry.ts",
         "src/semantic/provider.ts",
@@ -165,18 +170,18 @@
         "implemented architecture module boundaries",
         "architecture decisions and tradeoffs"
       ],
-      "evidenceHash": "831426a7a0d31c645fcd3264ae4019a6469c049b8de41f7183276a8ac6eb8581",
+      "evidenceHash": "898e93c96ecd12180e1caceec3113b5062f849a34a714db6cd77bb15cca8afb1",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:3b8753f801b69ad79a8f",
             "path": "docs/ZH/Architecture.md",
-            "hash": "372fe46c268819cfd5572522a1f20ee95e6eed4060e215006f73cb8adc397b84"
+            "hash": "4e4997e840ae2bfa1957fa1f9280ea9376f51f692dc2b53abe2d4f03822af053"
           },
           {
             "id": "document:58c1e7c0f7a50d9e9e17",
             "path": "docs/EN/Architecture.md",
-            "hash": "cdd3e9b0124dee65800a403e8e52cb263662a734415951bc9d4c55274889930c"
+            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
           },
           {
             "id": "document:378d5ea11a90afd6ddba",
@@ -191,12 +196,12 @@
           {
             "id": "document:69a08c1c5ece0db00859",
             "path": "CONTRIBUTING.md",
-            "hash": "388afd681f61fc5533ae146899c94abac9ac73157b459d5ee3980be9b28603d7"
+            "hash": "387e0ffcca860aaae322750f187c4d6f1a49ec0948fb580a099fde2c57e5f80e"
           },
           {
             "id": "document:7d8640364f640c930cd9",
             "path": "docs/EN/Public_Contracts.md",
-            "hash": "6303c8d78ff44fdbd74b823df72e8798540ca1f2f4d629dd85440213a0d08d7a"
+            "hash": "521ae59e78115ec42339343db5774ef9e6e379d43df4acdf4bfb50138db1c1a1"
           },
           {
             "id": "document:5a6d2d240750c8cbd406",
@@ -206,7 +211,7 @@
           {
             "id": "document:d39eab03dd9a982acc78",
             "path": "docs/EN/Retrieval_and_Context.md",
-            "hash": "597091b64865fc5a86bfdeecef667befe3415e91026cb4ec073dc8ca2f10bdb6"
+            "hash": "ee773d8b6ce4ada3b0e406e0b70bd0ad7ae27256725031fe21203973f5ce71e9"
           },
           {
             "id": "document:0a1b3f02e98407b82644",
@@ -221,7 +226,7 @@
           {
             "id": "document:6f9470c362ec8ecd31d4",
             "path": "docs/ZH/Public_Contracts.md",
-            "hash": "f559dea22ec4584033508717a5acc634791ca4735f7b709004a0a678552e2e78"
+            "hash": "75a08a7afa1f1ad6d93251cd8ef919b1a533f8191b9c150313fd4483688ae777"
           },
           {
             "id": "document:6d45106c2e1ac9d7b990",
@@ -232,11 +237,19 @@
         "sourceRefs": [
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "3124bb2b6e43d1f9ddede11961d17b943e34e5608cbf5a116f476fdbdfb1ce22"
+            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+          },
+          {
+            "path": "src/bundle/bundle.ts",
+            "fingerprint": "9d4ca7da56db39bcfebe4e561a000521357feb0fa44f23cb473679a7d105614c"
+          },
+          {
+            "path": "src/db/connection.ts",
+            "fingerprint": "d9826366d57faa47b2d98386ac511b600b63ea4935abefe0717474d2e5e2b112"
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "5790c38e471cd18c9786401df089334f53b10abd158e4bafe33e318869296163"
+            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
           },
           {
             "path": "src/db/schema.sql",
@@ -248,15 +261,23 @@
           },
           {
             "path": "src/indexer.ts",
-            "fingerprint": "12be75fc1d227ea30425be80864994f785a1ef740736eaa5c42f93d4b9b71db6"
+            "fingerprint": "edbeaa608a350ae66ddb5dba45521b268595fbf01dc82173a860bd796708d864"
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "f960448d7dae3f57995918d22b85399047bda4ad3cc7827eddaaceca200d74ec"
+            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
+          },
+          {
+            "path": "src/parser/document-identities.ts",
+            "fingerprint": "97f6d1d9c29489af610fa9bcff67b3a76b2ef48525c0cefff6fbf8b2ce1de194"
+          },
+          {
+            "path": "src/parser/parse-cache.ts",
+            "fingerprint": "020451f3be80585fb3996a159811dea75b91cbe1cc60d3a6a9a77f17c6dd7f0f"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "ac805485895168dfc775cdfab26767b7cc8b7f7037a742080d4ba62afab92ef0"
+            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -264,11 +285,11 @@
           },
           {
             "path": "src/query/search.ts",
-            "fingerprint": "f58a41e8f6a6ff4df02e67d480eea346213a7e0cd8cc1a8a9b698e461c82ea3b"
+            "fingerprint": "e83ff5ce2aaab24ff8dbea5ec992fe3c43f9dc908c7b887de1adb2891946c3ab"
           },
           {
             "path": "src/query/structured-query-executor.ts",
-            "fingerprint": "630e385e354b7e45a27068d6bd9eafd652df165da99c0800f2b088fc3cc3d41e"
+            "fingerprint": "b88bda4e9739d83431e297d30baa9f66feb3d8f8fb73ea9ed07f9bef37001927"
           },
           {
             "path": "src/query/structured-query.ts",
@@ -276,11 +297,15 @@
           },
           {
             "path": "src/query/trace.ts",
-            "fingerprint": "4540bef7260ebb302bd7f6d4e81bd54135b76c513ce2405d1bbaf6d202b1fbeb"
+            "fingerprint": "44b105ac20939ff8366219821c291e823207dc72f921980ad8e5c969eaa1c4fe"
           },
           {
             "path": "src/relationships/derive-related.ts",
             "fingerprint": "492dfdf5b07ff4ef3b7638d319ccd511a1ee169bca199c6ab9e3e7a8585a9988"
+          },
+          {
+            "path": "src/scanner/gitignore.ts",
+            "fingerprint": "1f77d290e3454ddb1f18aec957fee4a2329b4e636691da884bcbdbec287bcc7c"
           },
           {
             "path": "src/semantic/ollama-provider.ts",
@@ -308,15 +333,15 @@
           },
           {
             "path": "src/wiki/wiki-evidence.ts",
-            "fingerprint": "b849dd69797d4652dc97b98d766381d679e2a718d2ff6d795062f6273bd63ba0"
+            "fingerprint": "0d55ca3dda77d6ac0cedbd6d8422edd2779490d5dcd90061d83edae4a5d97544"
           },
           {
             "path": "src/wiki/wiki-plan.ts",
-            "fingerprint": "ccc2fda7880c9d000363a9ec4bc9e0d149677926fd4a7e4449274f44342ecbe3"
+            "fingerprint": "949202c4de5b96b6f50352a1c700b3220322a18a431e067189fee573ce06224a"
           },
           {
             "path": "src/wiki/wiki-status.ts",
-            "fingerprint": "9fda23c20210d5b50f639b621f6f2ff11ef7e180275d525542be7df3f1d2dd22"
+            "fingerprint": "758a4a13be4f7e058b04473584eb433491fe9c215a6fde9a51377e145d2a85c2"
           }
         ]
       },
@@ -352,6 +377,7 @@
       ],
       "sourceRefs": [
         "src/bin/mdgraph.ts",
+        "src/db/connection.ts",
         "src/db/repositories.ts",
         "src/db/schema.sql",
         "src/extraction/entity-extractor.ts",
@@ -364,6 +390,7 @@
         "src/query/structured-query.ts",
         "src/query/trace.ts",
         "src/relationships/derive-related.ts",
+        "src/scanner/gitignore.ts",
         "src/semantic/ollama-provider.ts",
         "src/semantic/provider-registry.ts",
         "src/semantic/provider.ts",
@@ -381,13 +408,13 @@
         "core indexing and retrieval workflows",
         "agent search context node trace workflow"
       ],
-      "evidenceHash": "874323b9d635caf762ddf252f09eb8a05f3ccd85a8037cc1db1ddd93e9e9b1db",
+      "evidenceHash": "93c0987ce8c9427d8c6b54093b263461af18dc0d8fa759f50a84d13cb36d42ee",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:0319cf484f63a93e2cf1",
             "path": "docs/ZH/Retrieval_and_Context.md",
-            "hash": "7376cefd97ffef6db91932da9956a11691afc717c973e0536c9e53b4cf964143"
+            "hash": "8998de5f8dc5eeb8c8422568c9413c3d000ed6b2691c1afea3faab39eeb73cb4"
           },
           {
             "id": "document:f86376f234c2f0c5f825",
@@ -402,7 +429,7 @@
           {
             "id": "document:d39eab03dd9a982acc78",
             "path": "docs/EN/Retrieval_and_Context.md",
-            "hash": "597091b64865fc5a86bfdeecef667befe3415e91026cb4ec073dc8ca2f10bdb6"
+            "hash": "ee773d8b6ce4ada3b0e406e0b70bd0ad7ae27256725031fe21203973f5ce71e9"
           },
           {
             "id": "document:0a1b3f02e98407b82644",
@@ -432,27 +459,31 @@
           {
             "id": "document:58c1e7c0f7a50d9e9e17",
             "path": "docs/EN/Architecture.md",
-            "hash": "cdd3e9b0124dee65800a403e8e52cb263662a734415951bc9d4c55274889930c"
+            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
           },
           {
             "id": "document:0af6411942f24677ee24",
             "path": "docs/EN/Evaluation_Questions.md",
-            "hash": "fc737bcdb1e1f61558825b5b1977358c5e22941282c073851a81994e39132c8f"
+            "hash": "d7969bb0ed8b1e82c118ecc62f1ed3cbc0852f3e13d95a335ba0c1993df12170"
           },
           {
             "id": "document:55c0ef382570d9ffb2ce",
             "path": "docs/EN/Operations.md",
-            "hash": "3bd421bbfd8012abcafc388651450131b3c195751b166a4d2aec1bf6cad55309"
+            "hash": "e0e5aace6396707a420b87b6e953315a3235a78b04c404dd64857ac70f8a6b74"
           }
         ],
         "sourceRefs": [
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "3124bb2b6e43d1f9ddede11961d17b943e34e5608cbf5a116f476fdbdfb1ce22"
+            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+          },
+          {
+            "path": "src/db/connection.ts",
+            "fingerprint": "d9826366d57faa47b2d98386ac511b600b63ea4935abefe0717474d2e5e2b112"
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "5790c38e471cd18c9786401df089334f53b10abd158e4bafe33e318869296163"
+            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
           },
           {
             "path": "src/db/schema.sql",
@@ -464,15 +495,15 @@
           },
           {
             "path": "src/indexer.ts",
-            "fingerprint": "12be75fc1d227ea30425be80864994f785a1ef740736eaa5c42f93d4b9b71db6"
+            "fingerprint": "edbeaa608a350ae66ddb5dba45521b268595fbf01dc82173a860bd796708d864"
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "f960448d7dae3f57995918d22b85399047bda4ad3cc7827eddaaceca200d74ec"
+            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "ac805485895168dfc775cdfab26767b7cc8b7f7037a742080d4ba62afab92ef0"
+            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -480,11 +511,11 @@
           },
           {
             "path": "src/query/search.ts",
-            "fingerprint": "f58a41e8f6a6ff4df02e67d480eea346213a7e0cd8cc1a8a9b698e461c82ea3b"
+            "fingerprint": "e83ff5ce2aaab24ff8dbea5ec992fe3c43f9dc908c7b887de1adb2891946c3ab"
           },
           {
             "path": "src/query/structured-query-executor.ts",
-            "fingerprint": "630e385e354b7e45a27068d6bd9eafd652df165da99c0800f2b088fc3cc3d41e"
+            "fingerprint": "b88bda4e9739d83431e297d30baa9f66feb3d8f8fb73ea9ed07f9bef37001927"
           },
           {
             "path": "src/query/structured-query.ts",
@@ -492,11 +523,15 @@
           },
           {
             "path": "src/query/trace.ts",
-            "fingerprint": "4540bef7260ebb302bd7f6d4e81bd54135b76c513ce2405d1bbaf6d202b1fbeb"
+            "fingerprint": "44b105ac20939ff8366219821c291e823207dc72f921980ad8e5c969eaa1c4fe"
           },
           {
             "path": "src/relationships/derive-related.ts",
             "fingerprint": "492dfdf5b07ff4ef3b7638d319ccd511a1ee169bca199c6ab9e3e7a8585a9988"
+          },
+          {
+            "path": "src/scanner/gitignore.ts",
+            "fingerprint": "1f77d290e3454ddb1f18aec957fee4a2329b4e636691da884bcbdbec287bcc7c"
           },
           {
             "path": "src/semantic/ollama-provider.ts",
@@ -520,7 +555,7 @@
           },
           {
             "path": "src/watcher/file-watcher.ts",
-            "fingerprint": "61c8ba4452740c1e3ccfb46437c2175886bd4be7c0f8f1d5b87ec8450c32866c"
+            "fingerprint": "509e5410e3e121912ffd1e76b919541e56ea3951d00c11110a390489a76508bb"
           },
           {
             "path": "src/watcher/watch-health.ts",
@@ -536,15 +571,15 @@
           },
           {
             "path": "src/wiki/wiki-evidence.ts",
-            "fingerprint": "b849dd69797d4652dc97b98d766381d679e2a718d2ff6d795062f6273bd63ba0"
+            "fingerprint": "0d55ca3dda77d6ac0cedbd6d8422edd2779490d5dcd90061d83edae4a5d97544"
           },
           {
             "path": "src/wiki/wiki-plan.ts",
-            "fingerprint": "ccc2fda7880c9d000363a9ec4bc9e0d149677926fd4a7e4449274f44342ecbe3"
+            "fingerprint": "949202c4de5b96b6f50352a1c700b3220322a18a431e067189fee573ce06224a"
           },
           {
             "path": "src/wiki/wiki-status.ts",
-            "fingerprint": "9fda23c20210d5b50f639b621f6f2ff11ef7e180275d525542be7df3f1d2dd22"
+            "fingerprint": "758a4a13be4f7e058b04473584eb433491fe9c215a6fde9a51377e145d2a85c2"
           }
         ]
       },
@@ -573,6 +608,9 @@
         "document:74000154224547605c60"
       ],
       "sourceRefs": [
+        "scripts/check-docs.mjs",
+        "scripts/smoke-clean.mjs",
+        "scripts/smoke-pack.mjs",
         "src/db/repositories.ts",
         "src/db/schema.sql",
         "src/indexer.ts",
@@ -590,13 +628,13 @@
         "development setup build test commands",
         "contribution conventions and repository boundaries"
       ],
-      "evidenceHash": "b55fb67da0b029121f79d9c86e61849e002363ce565e5590decb1347824f7d29",
+      "evidenceHash": "5113e1f91f942865b010ebed53d73b045129681828d928058442b0f05fb2b3df",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:69a08c1c5ece0db00859",
             "path": "CONTRIBUTING.md",
-            "hash": "388afd681f61fc5533ae146899c94abac9ac73157b459d5ee3980be9b28603d7"
+            "hash": "387e0ffcca860aaae322750f187c4d6f1a49ec0948fb580a099fde2c57e5f80e"
           },
           {
             "id": "document:1e6a3007f6e167ecdcde",
@@ -606,28 +644,40 @@
           {
             "id": "document:58c1e7c0f7a50d9e9e17",
             "path": "docs/EN/Architecture.md",
-            "hash": "cdd3e9b0124dee65800a403e8e52cb263662a734415951bc9d4c55274889930c"
+            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
           },
           {
             "id": "document:0af6411942f24677ee24",
             "path": "docs/EN/Evaluation_Questions.md",
-            "hash": "fc737bcdb1e1f61558825b5b1977358c5e22941282c073851a81994e39132c8f"
+            "hash": "d7969bb0ed8b1e82c118ecc62f1ed3cbc0852f3e13d95a335ba0c1993df12170"
           },
           {
             "id": "document:8f67f633956bd089da71",
             "path": "README-ZH.md",
-            "hash": "84002417473875d4c4dd680272682903f165679306477c257d14f457f442f57e"
+            "hash": "bcb78e34d847de262d637cab0fe1683282f3244fab6ed91a837080bc23fec15d"
           },
           {
             "id": "document:74000154224547605c60",
             "path": "README.md",
-            "hash": "045dc937af93cf8a22d47c0a2208e60f4ca0e05a35d6355692f0a202086e91d6"
+            "hash": "156d1bfb0cf0ecf53ebfe5b3babd4971d1b648bfa3acddbc7004444043524842"
           }
         ],
         "sourceRefs": [
           {
+            "path": "scripts/check-docs.mjs",
+            "fingerprint": "14986102d54f2bcb107edc5fd2c98a62fe6593c2b6db231d0cfef8300c0399f8"
+          },
+          {
+            "path": "scripts/smoke-clean.mjs",
+            "fingerprint": "ee90bc6a9e50ac3f016c2e39e154b219ba3fffb502d00b288ff08f9e3093089c"
+          },
+          {
+            "path": "scripts/smoke-pack.mjs",
+            "fingerprint": "a5f26e65ef697640e5753665102ac8c3b7a13135d54c8626194e0ae53f923359"
+          },
+          {
             "path": "src/db/repositories.ts",
-            "fingerprint": "5790c38e471cd18c9786401df089334f53b10abd158e4bafe33e318869296163"
+            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
           },
           {
             "path": "src/db/schema.sql",
@@ -635,11 +685,11 @@
           },
           {
             "path": "src/indexer.ts",
-            "fingerprint": "12be75fc1d227ea30425be80864994f785a1ef740736eaa5c42f93d4b9b71db6"
+            "fingerprint": "edbeaa608a350ae66ddb5dba45521b268595fbf01dc82173a860bd796708d864"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "ac805485895168dfc775cdfab26767b7cc8b7f7037a742080d4ba62afab92ef0"
+            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -667,11 +717,11 @@
           },
           {
             "path": "src/wiki/wiki-plan.ts",
-            "fingerprint": "ccc2fda7880c9d000363a9ec4bc9e0d149677926fd4a7e4449274f44342ecbe3"
+            "fingerprint": "949202c4de5b96b6f50352a1c700b3220322a18a431e067189fee573ce06224a"
           },
           {
             "path": "src/wiki/wiki-status.ts",
-            "fingerprint": "9fda23c20210d5b50f639b621f6f2ff11ef7e180275d525542be7df3f1d2dd22"
+            "fingerprint": "758a4a13be4f7e058b04473584eb433491fe9c215a6fde9a51377e145d2a85c2"
           }
         ]
       },
@@ -707,11 +757,15 @@
       ],
       "sourceRefs": [
         "src/bin/mdgraph.ts",
+        "src/bundle/bundle.ts",
+        "src/db/connection.ts",
         "src/db/schema.sql",
         "src/extraction/entity-extractor.ts",
         "src/indexer.ts",
+        "src/mcp/tools.ts",
         "src/query/context-builder.ts",
         "src/query/search.ts",
+        "src/scanner/gitignore.ts",
         "src/semantic/ollama-provider.ts",
         "src/semantic/provider.ts",
         "src/semantic/status.ts",
@@ -726,18 +780,18 @@
         "operations troubleshooting doctor freshness",
         "watch provider failure recovery"
       ],
-      "evidenceHash": "1eea7fe8dea23ea1563b0b362e41155a30be25ce5172736bd85238248c3567f1",
+      "evidenceHash": "2cd432839307cc0e411135cd02e460cec6dc081030baa044c62904412d9a51bb",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:27a30ef49dab21df6e0f",
             "path": "docs/ZH/Operations.md",
-            "hash": "46df35bd8c5114849c02c600a563a686935164af8e0301ad90b39f26d67e81b2"
+            "hash": "ded8b7828818d276f60543fd104ec18d66045fb38ea5f4cc147c90ce021dd611"
           },
           {
             "id": "document:55c0ef382570d9ffb2ce",
             "path": "docs/EN/Operations.md",
-            "hash": "3bd421bbfd8012abcafc388651450131b3c195751b166a4d2aec1bf6cad55309"
+            "hash": "e0e5aace6396707a420b87b6e953315a3235a78b04c404dd64857ac70f8a6b74"
           },
           {
             "id": "document:234b5c9ec85546293f9b",
@@ -747,12 +801,12 @@
           {
             "id": "document:65e845912ccc3a26fef0",
             "path": "docs/EN/Release_Checklist.md",
-            "hash": "265d716ce4b1b9192d861ed11db55623393dc2f1402ae773ca2a0da69a1baec4"
+            "hash": "1ad1f22a2444eac7e508351d97121015d3ebf096b48cd44ba5b669d9953051a5"
           },
           {
             "id": "document:2cf8bb3d2406ff1340fa",
             "path": "docs/ZH/Release_Checklist.md",
-            "hash": "f5cfd50de5c702fb899339916df48b97a1eb7e7eb09e4db424fc7e5d8973128d"
+            "hash": "3559295cce690796681867574dfbcd4b14560d4a71d1822f6e3aa2dd636d212d"
           },
           {
             "id": "document:07bb28e88d8cc03adc77",
@@ -762,22 +816,22 @@
           {
             "id": "document:5b0890d463a3c226ce10",
             "path": "CHANGELOG.md",
-            "hash": "de607cf1b131d65f07fb941e0e83f5581579244cfd5e323b50fedec13ffe827d"
+            "hash": "88ad1fdb4008801a648f932aa880dbf6a9bd3df543f2d310d1c0053297330625"
           },
           {
             "id": "document:0af6411942f24677ee24",
             "path": "docs/EN/Evaluation_Questions.md",
-            "hash": "fc737bcdb1e1f61558825b5b1977358c5e22941282c073851a81994e39132c8f"
+            "hash": "d7969bb0ed8b1e82c118ecc62f1ed3cbc0852f3e13d95a335ba0c1993df12170"
           },
           {
             "id": "document:4c8106ea0d3b12529fd4",
             "path": "docs/EN/Output_Contracts.md",
-            "hash": "21a245c6435d8cce0b72dc5d6bd039dd22311354c25f1bcb226f1104acaf4f89"
+            "hash": "d899421445271be66968cf3da074e6b7ce280c19b111db15d5e29a99e7e82427"
           },
           {
             "id": "document:7d8640364f640c930cd9",
             "path": "docs/EN/Public_Contracts.md",
-            "hash": "6303c8d78ff44fdbd74b823df72e8798540ca1f2f4d629dd85440213a0d08d7a"
+            "hash": "521ae59e78115ec42339343db5774ef9e6e379d43df4acdf4bfb50138db1c1a1"
           },
           {
             "id": "document:5a6d2d240750c8cbd406",
@@ -787,13 +841,21 @@
           {
             "id": "document:d39eab03dd9a982acc78",
             "path": "docs/EN/Retrieval_and_Context.md",
-            "hash": "597091b64865fc5a86bfdeecef667befe3415e91026cb4ec073dc8ca2f10bdb6"
+            "hash": "ee773d8b6ce4ada3b0e406e0b70bd0ad7ae27256725031fe21203973f5ce71e9"
           }
         ],
         "sourceRefs": [
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "3124bb2b6e43d1f9ddede11961d17b943e34e5608cbf5a116f476fdbdfb1ce22"
+            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+          },
+          {
+            "path": "src/bundle/bundle.ts",
+            "fingerprint": "9d4ca7da56db39bcfebe4e561a000521357feb0fa44f23cb473679a7d105614c"
+          },
+          {
+            "path": "src/db/connection.ts",
+            "fingerprint": "d9826366d57faa47b2d98386ac511b600b63ea4935abefe0717474d2e5e2b112"
           },
           {
             "path": "src/db/schema.sql",
@@ -805,15 +867,23 @@
           },
           {
             "path": "src/indexer.ts",
-            "fingerprint": "12be75fc1d227ea30425be80864994f785a1ef740736eaa5c42f93d4b9b71db6"
+            "fingerprint": "edbeaa608a350ae66ddb5dba45521b268595fbf01dc82173a860bd796708d864"
+          },
+          {
+            "path": "src/mcp/tools.ts",
+            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "ac805485895168dfc775cdfab26767b7cc8b7f7037a742080d4ba62afab92ef0"
+            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
           },
           {
             "path": "src/query/search.ts",
-            "fingerprint": "f58a41e8f6a6ff4df02e67d480eea346213a7e0cd8cc1a8a9b698e461c82ea3b"
+            "fingerprint": "e83ff5ce2aaab24ff8dbea5ec992fe3c43f9dc908c7b887de1adb2891946c3ab"
+          },
+          {
+            "path": "src/scanner/gitignore.ts",
+            "fingerprint": "1f77d290e3454ddb1f18aec957fee4a2329b4e636691da884bcbdbec287bcc7c"
           },
           {
             "path": "src/semantic/ollama-provider.ts",
@@ -833,7 +903,7 @@
           },
           {
             "path": "src/watcher/file-watcher.ts",
-            "fingerprint": "61c8ba4452740c1e3ccfb46437c2175886bd4be7c0f8f1d5b87ec8450c32866c"
+            "fingerprint": "509e5410e3e121912ffd1e76b919541e56ea3951d00c11110a390489a76508bb"
           },
           {
             "path": "src/watcher/watch-health.ts",
@@ -849,7 +919,7 @@
           },
           {
             "path": "src/wiki/wiki-evidence.ts",
-            "fingerprint": "b849dd69797d4652dc97b98d766381d679e2a718d2ff6d795062f6273bd63ba0"
+            "fingerprint": "0d55ca3dda77d6ac0cedbd6d8422edd2779490d5dcd90061d83edae4a5d97544"
           }
         ]
       },
@@ -884,6 +954,7 @@
         "document:6d45106c2e1ac9d7b990"
       ],
       "sourceRefs": [
+        "src/analysis/doctor.ts",
         "src/bin/mdgraph.ts",
         "src/db/repositories.ts",
         "src/db/schema.sql",
@@ -891,6 +962,7 @@
         "src/mcp/tools.ts",
         "src/query/context-builder.ts",
         "src/query/knowledge-card.ts",
+        "src/query/node-resolution.ts",
         "src/query/structured-query-executor.ts",
         "src/query/structured-query.ts",
         "src/relationships/derive-related.ts",
@@ -908,28 +980,28 @@
         "CLI MCP API configuration reference",
         "public output contracts and compatibility"
       ],
-      "evidenceHash": "c3ec2a257aed83db744060a6e3340634e92addbff4f1b2b7b58c4cc7a95f65a0",
+      "evidenceHash": "1df5893c3be231bde9f93988bf774ec0c85157eb8ebeed29bfecf2428dcc1000",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:4c8106ea0d3b12529fd4",
             "path": "docs/EN/Output_Contracts.md",
-            "hash": "21a245c6435d8cce0b72dc5d6bd039dd22311354c25f1bcb226f1104acaf4f89"
+            "hash": "d899421445271be66968cf3da074e6b7ce280c19b111db15d5e29a99e7e82427"
           },
           {
             "id": "document:7d8640364f640c930cd9",
             "path": "docs/EN/Public_Contracts.md",
-            "hash": "6303c8d78ff44fdbd74b823df72e8798540ca1f2f4d629dd85440213a0d08d7a"
+            "hash": "521ae59e78115ec42339343db5774ef9e6e379d43df4acdf4bfb50138db1c1a1"
           },
           {
             "id": "document:6f9470c362ec8ecd31d4",
             "path": "docs/ZH/Public_Contracts.md",
-            "hash": "f559dea22ec4584033508717a5acc634791ca4735f7b709004a0a678552e2e78"
+            "hash": "75a08a7afa1f1ad6d93251cd8ef919b1a533f8191b9c150313fd4483688ae777"
           },
           {
             "id": "document:58c1e7c0f7a50d9e9e17",
             "path": "docs/EN/Architecture.md",
-            "hash": "cdd3e9b0124dee65800a403e8e52cb263662a734415951bc9d4c55274889930c"
+            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
           },
           {
             "id": "document:8ef787cbcf51639c0cd8",
@@ -944,7 +1016,7 @@
           {
             "id": "document:65e845912ccc3a26fef0",
             "path": "docs/EN/Release_Checklist.md",
-            "hash": "265d716ce4b1b9192d861ed11db55623393dc2f1402ae773ca2a0da69a1baec4"
+            "hash": "1ad1f22a2444eac7e508351d97121015d3ebf096b48cd44ba5b669d9953051a5"
           },
           {
             "id": "document:0a1b3f02e98407b82644",
@@ -954,12 +1026,12 @@
           {
             "id": "document:3b8753f801b69ad79a8f",
             "path": "docs/ZH/Architecture.md",
-            "hash": "372fe46c268819cfd5572522a1f20ee95e6eed4060e215006f73cb8adc397b84"
+            "hash": "4e4997e840ae2bfa1957fa1f9280ea9376f51f692dc2b53abe2d4f03822af053"
           },
           {
             "id": "document:63fb439259cb90867327",
             "path": "docs/ZH/Output_Contracts.md",
-            "hash": "7375471ea192385829c20ab627610f19973c41a365106c23b387f3153154df36"
+            "hash": "9f71bc4f7245de0115d0360ba8d978a10813c4b1bd7c8cbd1496ec758bdded41"
           },
           {
             "id": "document:191a9050f50f5a821992",
@@ -974,12 +1046,16 @@
         ],
         "sourceRefs": [
           {
+            "path": "src/analysis/doctor.ts",
+            "fingerprint": "ddf40f95bcc3d9e5bb44dfc7c601fbdc47787ed48d254f6d120f6537f92fb90b"
+          },
+          {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "3124bb2b6e43d1f9ddede11961d17b943e34e5608cbf5a116f476fdbdfb1ce22"
+            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "5790c38e471cd18c9786401df089334f53b10abd158e4bafe33e318869296163"
+            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
           },
           {
             "path": "src/db/schema.sql",
@@ -987,23 +1063,27 @@
           },
           {
             "path": "src/indexer.ts",
-            "fingerprint": "12be75fc1d227ea30425be80864994f785a1ef740736eaa5c42f93d4b9b71db6"
+            "fingerprint": "edbeaa608a350ae66ddb5dba45521b268595fbf01dc82173a860bd796708d864"
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "f960448d7dae3f57995918d22b85399047bda4ad3cc7827eddaaceca200d74ec"
+            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "ac805485895168dfc775cdfab26767b7cc8b7f7037a742080d4ba62afab92ef0"
+            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
           },
           {
             "path": "src/query/knowledge-card.ts",
             "fingerprint": "3c46ff820d5b58e9fa847fbc945dbc0ad855f421d0419c6b4e316fa2c6d25df9"
           },
           {
+            "path": "src/query/node-resolution.ts",
+            "fingerprint": "3da0fcba3e212d60663fdfd8097dafb2c8079a6995ee6f1a893174ca4e89e64f"
+          },
+          {
             "path": "src/query/structured-query-executor.ts",
-            "fingerprint": "630e385e354b7e45a27068d6bd9eafd652df165da99c0800f2b088fc3cc3d41e"
+            "fingerprint": "b88bda4e9739d83431e297d30baa9f66feb3d8f8fb73ea9ed07f9bef37001927"
           },
           {
             "path": "src/query/structured-query.ts",
@@ -1039,15 +1119,15 @@
           },
           {
             "path": "src/wiki/wiki-evidence.ts",
-            "fingerprint": "b849dd69797d4652dc97b98d766381d679e2a718d2ff6d795062f6273bd63ba0"
+            "fingerprint": "0d55ca3dda77d6ac0cedbd6d8422edd2779490d5dcd90061d83edae4a5d97544"
           },
           {
             "path": "src/wiki/wiki-plan.ts",
-            "fingerprint": "ccc2fda7880c9d000363a9ec4bc9e0d149677926fd4a7e4449274f44342ecbe3"
+            "fingerprint": "949202c4de5b96b6f50352a1c700b3220322a18a431e067189fee573ce06224a"
           },
           {
             "path": "src/wiki/wiki-status.ts",
-            "fingerprint": "9fda23c20210d5b50f639b621f6f2ff11ef7e180275d525542be7df3f1d2dd22"
+            "fingerprint": "758a4a13be4f7e058b04473584eb433491fe9c215a6fde9a51377e145d2a85c2"
           }
         ]
       },
@@ -1078,8 +1158,8 @@
         "pageId": "core-workflows",
         "documentIds": [
           "document:1e6a3007f6e167ecdcde",
+          "document:e88086c0a06bbc616f07",
           "document:55f32a3f3e68c1c0326d",
-          "document:69a08c1c5ece0db00859",
           "document:8ef787cbcf51639c0cd8",
           "document:5a6d2d240750c8cbd406",
           "document:191a9050f50f5a821992",
@@ -1091,14 +1171,15 @@
       {
         "pageId": "operations",
         "documentIds": [
+          "document:af133f14bf65e519260f",
           "document:0a1b3f02e98407b82644",
+          "document:6e6f0cf7b1ed26b57bb3",
           "document:925911c4612287bb8910",
-          "document:6d45106c2e1ac9d7b990",
-          "document:0319cf484f63a93e2cf1",
-          "document:f86376f234c2f0c5f825"
+          "document:6d45106c2e1ac9d7b990"
         ],
         "sourceRefs": [
           "src/db/repositories.ts",
+          "src/mcp/server.ts",
           "src/query/structured-query-executor.ts",
           "src/query/structured-query.ts",
           "src/relationships/derive-related.ts"

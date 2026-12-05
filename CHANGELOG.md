@@ -4,6 +4,19 @@ All notable changes to MDGraph are documented here. MDGraph follows semantic ver
 
 ## Unreleased
 
+### Fixed
+
+- Keep section anchors unique when literal heading suffixes collide with generated anchors. Indexing rebuilds older extraction results once.
+- Restore graph relationships after a parser failure, clear obsolete CJK terms on full reindex, and migrate legacy vectors atomically.
+- Resolve explicit Markdown and MDX paths when both extensions share a stem.
+- Reuse parsed Markdown across indexing runs with a size-bounded, content-verified local cache. Resolve graph relationships against the current document set on each scan.
+- Keep all documents with colliding IDs and report ambiguous references with candidate paths in doctor and node lookups.
+- Open the existing SQLite index read-only in `serve --mcp --no-watch`. Older indexes that need migration give a recovery command for a writable project.
+- Apply nested and negated `.gitignore` rules consistently when indexing, watching, and comparing historical graphs.
+- Preserve Unicode paths and renames in Git-scoped diagnostics and graph diffs from repository subdirectories.
+- Create each private bundle from a consistent SQLite snapshot, including committed changes still in the WAL.
+- Align structured-query sorting across execution paths and preserve relationship direction in Mermaid trace exports.
+
 ## 1.2.1 - 2026-10-13
 
 ### Fixed

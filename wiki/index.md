@@ -1,6 +1,6 @@
 ---
 wiki_id: project-overview
-evidence_hash: d4d27e529d50265d016722f319d49ff3e3e7d5d9f0ec46811ba58fbf4fd34cb3
+evidence_hash: 43b8498bcaba6d76c255ef6a981afde03be0a2e573be1a37f06cde28eed4fed5
 source_docs:
   - README-ZH.md
   - README.md
@@ -21,7 +21,7 @@ source_refs: []
 
 MDGraph is a local-first Markdown document graph for AI coding workflows. It turns maintained project documentation into deterministic documents, sections, entities, source references, and explainable relationships stored in local SQLite. Coding agents can ask focused questions without treating a whole documentation tree as an unstructured prompt.
 
-It is deliberately not a source-code graph, hosted RAG service, general personal knowledge base, or required LLM runtime. The core indexing and query path works without cloud services, embeddings, or a generation model.
+The core indexing and query path works locally without cloud services, embeddings, or a generation model. When a document cites implementation files, MDGraph returns those paths so the agent can inspect the source directly.
 
 ## Core concepts
 
@@ -34,7 +34,7 @@ It is deliberately not a source-code graph, hosted RAG service, general personal
 
 ## Install and create the first index
 
-MDGraph requires a Node.js build with `node:sqlite` and SQLite FTS5. This revision was verified with Node.js 22.23.2 and 26.5.0. The official 22.5.0 build lacks FTS5 and cannot create the index; use a verified runtime instead.
+MDGraph requires Node.js 22.5.0 or later with `node:sqlite` and SQLite FTS5. The stock Node.js 22.5.0 build lacks FTS5. Use an FTS5-capable build such as Node.js 22.23.2 or 26.5.0.
 
 ```bash
 npm install -g @daogee/mdgraph
@@ -57,7 +57,7 @@ mdgraph context --path /absolute/path/to/project \
   "what should I read before changing authentication recovery?"
 ```
 
-Use `search` to locate candidates, `node` to inspect one resolved graph node and its Knowledge Card, and `trace` to explain a relationship. An MCP host exposes exactly five tools: search, context, node, trace, and status.
+Use `search` to locate candidates, `node` to inspect one resolved graph node and its Knowledge Card, and `trace` to explain a relationship. If a name matches several documents, use the full project-relative path, including its extension and capitalization. An MCP host exposes search, context, node, trace, and status.
 
 ## Where to go next
 
@@ -82,8 +82,8 @@ mdgraph wiki verify wiki --plan .mdgraph/wiki-plan.next.json --json --path /abso
 
 Status and verification are read-only. An orphaned page is reported for review and is never deleted automatically.
 
-The repository's [Wiki Workflow Acceptance](acceptance.md) records the current package, command, maintenance-flow checks, output comparisons, and their limits.
+After a Wiki update passes verification and content review, retain a backup and promote the reviewed next plan to `wiki/wiki-plan.json`. For a new Wiki, use `wiki plan --wiki-dir wiki --out <plan>`. Supply `--wiki-dir wiki` when migrating a v1 plan.
 
 ## Version and acceptance scope
 
-This manual describes the source revision identified in [the acceptance record](acceptance.md). The local package was installed and exercised during validation; registry releases can differ. After a Wiki update passes verification and content review, retain a backup and promote the reviewed next plan to `wiki/wiki-plan.json`. For a new Wiki, use `wiki plan --wiki-dir wiki --out <plan>`; add `--wiki-dir wiki` when migrating an old v1 plan.
+This manual follows the source checkout. [Wiki Workflow Acceptance](acceptance.md) records the September 2026 acceptance for an earlier revision, including its local tarball installation, maintenance checks, and output comparisons.

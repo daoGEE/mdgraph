@@ -50,7 +50,7 @@ SQLite 数据库存储在 `.mdgraph/graph.db`，由 `src/db/schema.sql` 创建�
 ## 索引流程
 
 1. `scanMarkdownFiles` 从配置中选择候选 Markdown 文件。
-2. `parseMarkdownDocument` 读取前置元数据和 Markdown 结构。
+2. 索引器读取文件并计算字节哈希。路径、内容及解析版本匹配时复用语法解析结果，其他文件按当前内容解析。
 3. `buildGraphRecords` 同步创建确定性的文档、章节、实体、源引用、块和边。
 4. embedding 启用时，`indexProject` 解析 `EmbeddingProvider`；新索引或 provider profile 变化时异步嵌入全部 chunks，profile 匹配的增量索引只嵌入 changed chunks。
 5. `GraphRepository.replaceAll` 写入完整重建，或 `replaceDocuments` 更新已更改/已删除的文档及其 vectors。
@@ -82,7 +82,7 @@ SQLite 数据库存储在 `.mdgraph/graph.db`，由 `src/db/schema.sql` 创建�
 
 `openDatabase` 会应用当前 schema 并记录 schema metadata。由当前 CLI 创建的数据库会标记为 `current` baseline；已经存在但缺少 metadata 的旧数据库会在创建 metadata 表后标记为 `legacy`。如果数据库已经声明未来 schema version，MDGraph 会在应用本地 schema SQL 之前拒绝打开，避免静默降级新版图数据。
 
-`createGraphBundle` 会在 `.mdgraph/bundles/private/` 下写入私有目录 bundle。bundle 包含 SQLite 图、配置快照、manifest 和 storage/status 报告。manifest 记录 schema version、MDGraph version、图计数、可用时的 Git provenance、规范化 config hash，以及由按路径排序的文档 path/hash 记录生成的 source hash。它刻意不包含 Markdown 正文和绝对项目根目录。
+`createGraphBundle` 会在 `.mdgraph/bundles/private/` 下写入私有目录 bundle。图数据库、计数和存储报告取自同一个 SQLite 快照，其中包含已提交到 WAL 的变更。包中还保存配置快照和清单。manifest 记录 schema version、MDGraph version、图计数、可用时的 Git provenance、规范化 config hash，以及由按路径排序的文档 path/hash 记录生成的 source hash。它刻意不包含 Markdown 正文和绝对项目根目录。
 
 `verifyGraphBundle` 是只读校验。它检查 manifest 形状、bundle 内数据库可读性、schema version、counts、source/config/document hashes、report hashes，以及在可获得项目根目录时与当前工作区比较 freshness。
 

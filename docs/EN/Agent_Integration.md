@@ -80,7 +80,7 @@ mdgraph init --path /absolute/path/to/project --docs "docs/**/*.md"
 
 If the host does not inherit the shell `PATH`, replace `mdgraph` with the absolute executable path reported by `which mdgraph` (macOS/Linux) or `where mdgraph` (Windows). A source checkout and its built `dist/bin/mdgraph.js` remain valid for development.
 
-If you prefer separate supervision, `mdgraph serve --mcp --no-watch --path /absolute/path/to/project` and `mdgraph watch --path /absolute/path/to/project` remain valid as a two-process workflow.
+If you prefer separate supervision, `mdgraph serve --mcp --no-watch --path /absolute/path/to/project` and `mdgraph watch --path /absolute/path/to/project` remain valid as a two-process workflow. The server reads committed snapshots. A read-only archive can also be served on its own. See [Operations](Operations.md#incremental-consistency-and-watch-configuration) for temporary storage requirements and recovery steps for older indexes.
 
 ## Host Notes
 

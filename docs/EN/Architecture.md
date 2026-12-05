@@ -65,7 +65,7 @@ Primary records:
 ## Indexing Flow
 
 1. `scanMarkdownFiles` selects candidate Markdown files from config.
-2. `parseMarkdownDocument` reads front matter and Markdown structure.
+2. The indexer reads each file and hashes its bytes. It reuses cached syntax for an exact path, content, and parser revision match, or runs the Markdown parser on the current input.
 3. `buildGraphRecords` synchronously creates deterministic documents, sections, entities, source refs, chunks, and edges.
 4. When embedding is enabled, `indexProject` resolves an `EmbeddingProvider` and asynchronously embeds all chunks for a new/provider-changed index or only changed chunks for a matching incremental index.
 5. `GraphRepository.replaceAll` writes a full rebuild, or `replaceDocuments` updates changed/deleted documents and their vectors.
@@ -97,7 +97,7 @@ The full storage report is read-oriented observability. `doctor` promotes only a
 
 `openDatabase` applies the current schema and records schema metadata. Databases created by the current CLI are marked with a `current` baseline. Existing databases that predate metadata are marked `legacy` after the schema table is created. If a database already declares a future schema version, MDGraph refuses to open it before applying local schema SQL, which avoids silently downgrading a newer graph.
 
-`createGraphBundle` writes a private directory bundle under `.mdgraph/bundles/private/`. The bundle contains the SQLite graph, config snapshot, manifest, and a storage/status report. The manifest records schema version, MDGraph version, graph counts, Git provenance when available, a canonical config hash, and a source hash built from sorted document path/hash records. It deliberately omits Markdown body content and the absolute project root.
+`createGraphBundle` writes a private directory bundle under `.mdgraph/bundles/private/`. The graph database, counts, and storage report come from the same SQLite snapshot, including committed WAL changes. The bundle also contains a config snapshot and manifest. The manifest records schema version, MDGraph version, graph counts, Git provenance when available, a canonical config hash, and a source hash built from sorted document path/hash records. It deliberately omits Markdown body content and the absolute project root.
 
 `verifyGraphBundle` is read-only. It checks manifest shape, bundled database readability, schema version, counts, source/config/document hashes, report hashes, and freshness against the current workspace when a project root is available.
 

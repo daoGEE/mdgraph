@@ -127,7 +127,7 @@ The command fails before mutation for stale indexes, lexical-hash providers, inc
 
 `mdgraph wiki plan --out <file> --json` writes a deterministic plan and returns `out` plus `plan`. The plan contains:
 
-- `format: "mdgraph-wiki-plan"`, `formatVersion: 1`, `graphHash`, and `sourceHash`.
+- `format: "mdgraph-wiki-plan"`, `formatVersion: 2`, `wikiDir`, `graphHash`, and `sourceHash`.
 - `pages`: stable page records with `id`, `title`, safe Wiki-relative `path`, optional `parentId`, `purpose`, `audience`, `outline`, `documentIds`, project-relative `sourceRefs`, `evidenceQueries`, and page-local `evidenceHash`.
 
 `mdgraph wiki brief <page-id> --plan <file> --json` returns:
@@ -153,6 +153,8 @@ Plan and brief output is deterministic for the same graph and source state. Stat
 - `id`, `label`, `kind`, `data`, and optional experimental `card` for document, section, entity, and source-ref nodes.
 
 `card` is a deterministic, non-persisted query projection with `nodeId`, `kind`, `label`, `summary`, `definitions`, `sourceRefs`, `relatedDocuments`, `evidence`, and optional omission counts in `truncated`. Arrays are stably ordered and retain node IDs, paths, edge kinds, provenance, confidence, anchors, or line ranges where applicable. Chunk nodes retain their existing shape without a card.
+
+When a document query matches multiple documents, `error: "ambiguous_document"` includes `query` and a `candidates` array. Each candidate provides `kind`, `id`, `documentPath`, and `title`. Retry with the exact path, including the extension and any requested anchor. An ambiguous trace endpoint returns `found: false` with candidate paths in `message`.
 
 When a section query is ambiguous, it returns:
 
@@ -331,6 +333,8 @@ Diff only compares Markdown graph records, source refs, and doctor warning codes
 - Issue arrays: `orphanDocs`, `deadLinks`, `staleSourceRefs`, `missingDefinitions`, `weaklyLinkedDocs`, `possibleContradictions`, `contentRisks`, and `frontmatterDiagnostics`.
 - `warnings`: typed, action-oriented doctor warnings. Each warning includes `code`, `severity`, `message`, `evidence`, `affectedNodes`, and `remediation`.
 - `health`: `graph` and `storage` summaries. Graph health includes `mostConnectedDocs`, `weaklyLinkedDocs`, `duplicateDefinitions`, `missingDefinitions`, and `missingDecisionLinks`. Storage health includes database size, path groups, FTS shadow sizing, high-degree nodes, vector counts, and storage warnings.
+
+Duplicate identities and ambiguous references add positive counts in `summary.duplicateDocumentIdentities` and `summary.ambiguousReferences` when present. Warning evidence lists the conflicting paths (`document.duplicate_identity`) or the source and candidate paths (`link.ambiguous`). If a candidate comes from its last successful parse, `retainedCandidatePaths` identifies it.
 
 Initial warning codes cover the existing doctor checks, front matter diagnostics, lifecycle governance, graph health, storage health, parse failures, and conservative convention linting: `index.stale`, `link.dead`, `source_ref.missing`, `definition.missing`, `definition.duplicate`, `content.risk`, `document.orphan`, `document.deleted`, `document.weakly_linked`, `document.deprecated_referenced`, `document.superseded_referenced`, `document.parse_failed`, `graph.missing_decision_link`, `storage.generated_path_indexed`, `storage.database_oversized`, `storage.fts_shadow_large`, `storage.high_degree_node`, `storage.vector_anomaly`, `front_matter.invalid_yaml`, `front_matter.not_mapping`, `front_matter.unclosed`, `front_matter.invalid_field`, `tag.invalid_format`, and `link.non_posix_path`.
 

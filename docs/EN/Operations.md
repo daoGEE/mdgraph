@@ -104,7 +104,17 @@ Indexing records extraction settings and a generation in SQLite metadata. Change
 
 Concurrent index commits detect a changed generation and rescan once; repeated contention reports an error and can be retried. Parser failures retain the previous document and its graph, report skipped files, and leave incomplete extraction rebuilds pending. Fix the reported Markdown and rerun indexing before relying on that content.
 
+Incremental indexing reads and hashes the current bytes of each Markdown file. A bounded local cache in `.mdgraph/parse-cache` reuses parsed headings, links, and other syntax records for an exact path and content match. Graph relationships are resolved again across the project. The cache can occupy up to 8 MiB. A full index reparses source files. When the cache is missing or unusable, indexing parses the source normally and saves reusable entries where possible.
+
+Each file with a duplicate front matter `id` stays indexed, with its own sections and a graph ID derived from its exact path. A conflict appearing or clearing can change these graph IDs. Use a filename with its extension and exact capitalization to select a document. `doctor` lists conflicting files and ambiguous references. Indexing creates the relationship once the reference has a unique target.
+
+With `index.followGitignore` enabled, scanning and watching apply ordered `.gitignore` rules from the repository root through the document's directory. In projects outside Git, the stack begins at the project root. For example, `drafts/*` followed by `!drafts/keep.md` includes the exception. A rule that excludes `drafts/` itself requires reopening the directory before a child can be included. Rules apply to tracked and untracked Markdown alike. MDGraph's include patterns and built-in or configured exclusions still apply.
+
 Watch reloads configuration and `.gitignore` rules, including the MDX switch. The replacement watcher becomes ready before the old one closes. Invalid configuration retains the old watch and reports degraded health; correcting the configuration triggers recovery.
+
+`serve --mcp --no-watch` opens the existing index for reading. Each MCP tool request reads a fresh private snapshot of the database and its committed WAL, so the source directory can be read-only and a separate `mdgraph watch` process can maintain a live index. The snapshot uses the system temporary directory for the duration of the query. The filesystem can clone the database on write when available, otherwise the snapshot requires space for a copy. A compatible old index can be queried directly. If a query needs a missing table or column, copy the Markdown and project configuration to a writable directory without the old `graph.db`, run `mdgraph index --path <copy>`, then point the MCP server at that copy.
+
+The first index after the heading-anchor update rebuilds the graph so each section has a unique ID. During incremental indexing, an open reader can keep its previous SQLite snapshot while new readers see the commit. If parsing temporarily fails, the next successful scan reconciles links even when the repaired file matches its last indexed content.
 
 ## Node.js build requirements
 
