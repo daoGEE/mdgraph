@@ -803,8 +803,8 @@ function buildUsageGuide(projectRoot: string): UsageGuide {
         commands: [
           `mdgraph context "what should I read before changing indexing?" --path ${project}`,
           `mdgraph search "indexing config" --path ${project} --explain --json`,
-          `mdgraph node "docs/EN/Architecture.md" --path ${project}`,
-          `mdgraph trace "Architecture.md" "src/indexer.ts" --path ${project}`
+          `mdgraph node "docs/EN/Architecture_and_Contracts.md" --path ${project}`,
+          `mdgraph trace "Architecture_and_Contracts.md" "src/indexer.ts" --path ${project}`
         ]
       },
       {

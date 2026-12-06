@@ -1,17 +1,17 @@
-# Contributing to MDGraph
+# Contributing to MDGraph / 参与贡献
 
-Thanks for helping make project documentation more useful to coding agents.
+Thanks for helping improve MDGraph. Please review the scope, development workflow, and verification checks below before opening a pull request.
 
 ## Before You Start
 
-- Search [existing issues](https://github.com/daoGEE/mdgraph/issues) before opening a new one.
-- For a bug, include the smallest Markdown fixture and command that reproduce it.
-- For a feature, explain the coding-agent workflow it improves. MDGraph intentionally stays a local-first Markdown document graph rather than a general RAG platform or source-code graph.
-- For a large or contract-changing proposal, open an issue before investing in an implementation.
+- Search [existing issues](https://github.com/daoGEE/mdgraph/issues) first.
+- For bug reports, provide the smallest Markdown fixture and CLI/MCP command that reproduce the issue.
+- For feature proposals, explain which coding-agent documentation workflow it improves. MDGraph intentionally stays a local-first Markdown document graph rather than a general RAG platform or source-code AST index.
+- For contract-changing proposals, open an issue to align before writing code.
 
 ## Development Setup
 
-MDGraph requires Node.js `>=22.5.0`.
+Requires Node.js `>= 22.5.0` with FTS5 enabled in `node:sqlite` (`22.23.2+` or `26.5.0+` recommended).
 
 ```bash
 git clone https://github.com/daoGEE/mdgraph.git
@@ -22,31 +22,26 @@ npm test
 npm run build
 ```
 
-Node may print an experimental warning for `node:sqlite`. If the command exits successfully, the warning is informational.
+When a command exits with code `0`, any experimental `node:sqlite` warning is informational.
 
-## Pull Requests
+## Pull Request Guidelines
 
-Keep changes focused and preserve the pipeline boundaries described in [Architecture.md](./docs/EN/Architecture.md).
+- Keep changes focused and preserve the pipeline boundaries defined in [Architecture and Public Contracts](./docs/EN/Architecture_and_Contracts.md).
+- Add focused Vitest tests for new behaviors or regressions.
+- Update both English (`docs/EN/`) and Chinese (`docs/ZH/`) documentation together whenever user-facing behavior changes.
+- Preserve deterministic parsing, stable ordering, explainable provenance, and local-first operation without mandatory cloud services.
+- Run verification before pushing: `npm run docs:check`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run task:public-check` (and smoke checks for broad/public changes).
+- Never commit private documents, `.mdgraph/graph.db`, credentials, full agent transcripts, or local machine paths.
 
-- Add focused Vitest coverage for new features and regressions.
-- Update English and Chinese docs together when public behavior changes.
-- Preserve deterministic parsing, stable ordering, explainable provenance, and local-only core operation.
-- Run `npm run typecheck` and the relevant tests. For broad or public changes, also run `npm test`, `npm run build`, and the appropriate smoke checks.
-- Run `npm run task:public-check` before publishing a branch.
+Complete repository engineering rules live in [AGENTS.md](./AGENTS.md).
 
-The repository's [AGENTS.md](https://github.com/daoGEE/mdgraph/blob/main/AGENTS.md) contains the complete development and verification rules.
+---
 
-## Good First Contributions
+## 中文贡献说明
 
-Useful small contributions include:
+感谢参与改进 MDGraph！提交 PR 或 Issue 前请了解以下约定：
 
-- Reproducible parser or link-resolution edge cases.
-- Documentation fixes and clearer host integration examples.
-- Focused tests for Windows, macOS, CJK, front matter, WikiLinks, and MCP behavior.
-- Sanitized reports of real repositories where retrieval was helpful or weak.
-
-Please do not include private documents, local graph databases, secrets, full agent transcripts, or personal machine paths in an issue or pull request.
-
-## 中文说明
-
-欢迎贡献。提交前请先搜索现有 Issue；Bug 请附最小 Markdown 复现和命令；较大功能或会改变公开契约的提案请先开 Issue 讨论。公开行为变化需要同步更新中英文文档，并按上面的命令完成验证。请勿上传私有文档、`.mdgraph/graph.db`、密钥、完整代理对话或个人路径。
+- **提交前检索**：先查看已有 Issue；Bug 请附带最小可复现 Markdown 示例与命令行参数；涉及公开接口变更的大功能建议先开 Issue 对齐。
+- **产品边界**：MDGraph 保持本地优先、确定性的 Markdown 文档图谱定位，不引入强制云服务或大语言模型。
+- **双语同步与验证**：修改对外 CLI、MCP、配置或输出契约时，同步更新 `docs/EN/` 与 `docs/ZH/`；提交前跑通 `npm run docs:check`、`npm run typecheck`、`npm test`、`npm run build` 与 `npm run task:public-check`。
+- **隐私安全**：切勿提交私有文档、`.mdgraph/graph.db`、密钥、完整代理对话记录或本机路径。

@@ -1,11 +1,11 @@
 ---
 wiki_id: development
-evidence_hash: 5113e1f91f942865b010ebed53d73b045129681828d928058442b0f05fb2b3df
+evidence_hash: 1e02a51142b31e662ce7301342f1004e61aec4bc004533a31dddc805240cdcfd
 source_docs:
   - CONTRIBUTING.md
   - AGENTS.md
-  - docs/EN/Architecture.md
-  - docs/EN/Evaluation_Questions.md
+  - docs/EN/Architecture_and_Contracts.md
+  - docs/EN/Evaluation_and_Release.md
   - README-ZH.md
   - README.md
 source_refs:

@@ -5,6 +5,8 @@ status: active
 source_refs:
   - src/query/search.ts
   - src/query/context-builder.ts
+  - src/query/knowledge-card.ts
+  - src/query/node-traversal.ts
   - src/extraction/entity-extractor.ts
   - src/semantic/provider.ts
   - src/semantic/ollama-provider.ts
@@ -12,32 +14,30 @@ source_refs:
 
 # Retrieval and Context
 
-MDGraph combines deterministic full-text, entity, and graph retrieval by default. A real embedding provider and true Maximal Marginal Relevance (MMR) context packing are available as explicit options; neither is required to index or query a project.
+By default, MDGraph combines **deterministic full-text search, exact entity matching, and graph expansion** without requiring any language model or vector service. Optional Ollama embeddings and true Maximal Marginal Relevance (MMR) packing can be enabled explicitly.
 
-## Search Channels
+## Search Channels and RRF Fusion
 
-`search` combines and deduplicates three explainable channels:
+`mdgraph search` runs up to three explainable channels and merges them with **Reciprocal Rank Fusion (RRF)**:
 
-- FTS5 chunk matches, with lightweight CJK n-gram augmentation for continuous Chinese, Japanese, and Korean text.
-- Exact technical-entity matches.
-- Optional embedding-vector matches when a supported provider is enabled, indexed, and requested.
+1. **FTS5 full-text channel (with CJK n-grams)**
+   Indexes section chunks via an external-content FTS5 table. Queries deduplicate terms and allocate up to 48 tokens across the start and end of query groups—Latin identifiers, numeric versions, and dates retain dedicated groups, while continuous CJK text adds two- and three-character n-grams.
+   - When a query group exceeds 12 grams, the candidate pool scales with corpus size up to 128 entries, ordering FTS candidates by query-group coverage normalized by `sqrt(max(300, sectionChars) / 300)` with BM25 as a tie-breaker.
+   - Short keyword queries retain the raw BM25 contribution.
+2. **Exact entity channel**
+   Matches normalized full queries against indexed entities (including CJK names and lowercase config keys). Entities declared only in front matter `defines` still match even if omitted from body prose.
+3. **Optional semantic vector channel (Ollama)**
+   Active only when a `semantic-model` provider is configured, indexed, and requested. It augments deterministic channels rather than replacing them.
 
-Reciprocal rank fusion (RRF) combines the active channels. Search results retain reasons, matched entities, and optional semantic provider/model metadata. Context graph expansion also reports edge provenance. Semantic results are an additional signal; they do not replace the deterministic channels. Graph neighbors are added during context building after search.
+When multiple channels find the same document or section, RRF retains the strongest base score while merging match reasons and entities (e.g. `RRF fusion (fts#1, entity#1)`), adjusted by document lifecycle status and trust tier.
 
-FTS queries deduplicate terms and distribute at most 48 tokens across the beginning and end of query groups. Latin identifiers, complete numeric versions, and dates retain their own groups; CJK two- and three-character grams share the allocation. Retrieval takes a bounded candidate pool independently of the requested result limit, then ranks FTS candidates by query-group coverage with BM25 as a tie-breaker before RRF. Coverage measures the fraction of each group's tokens present in the source text.
+> **Scope note**: CJK n-grams improve lexical recall on unsegmented text, but remain lexical matching rather than synonym or morphological understanding.
 
-For queries with a group containing more than 12 grams, the candidate pool also grows with the indexed document count up to 128; smaller indexes retain the existing limit-based pool. Coverage is divided by `sqrt(max(300, section characters) / 300)` and the FTS base score omits raw BM25. Short keyword queries retain the BM25 contribution to the base score. Entity/semantic fusion and document trust/lifecycle adjustments also contribute to final result order. This remains lexical matching, not synonym understanding.
+---
 
-## Semantic Providers
+## Optional Local Embeddings (Ollama)
 
-Embedding support is provider-based. The default configuration keeps embeddings disabled.
-
-| Provider | Capability | Intended use |
-|---|---|---|
-| `local-hash` | `lexical-hash` | Compatibility and deterministic lexical projection. It is not a language-model embedding and should not be treated as synonym understanding. |
-| `ollama` | `semantic-model` | Opt-in local semantic retrieval through a separately running Ollama service and embedding model. |
-
-Example Ollama configuration:
+Embeddings are disabled by default (`embedding.enabled: false`). The built-in `local-hash` provider is a deterministic lexical feature hash preserved for compatibility, not a semantic language model. To enable true local semantic retrieval via Ollama:
 
 ```json
 {
@@ -53,77 +53,72 @@ Example Ollama configuration:
 }
 ```
 
-Build a complete provider-backed index before semantic queries:
+Index the full corpus and verify before querying:
 
 ```bash
-mdgraph index --full --semantic --path /path/to/project
-mdgraph semantic status --path /path/to/project
-mdgraph search --semantic --path /path/to/project "authentication login"
+mdgraph index --full --semantic --path "/path/to/project"
+mdgraph semantic status --path "/path/to/project"
+mdgraph search --semantic --path "/path/to/project" "session timeout recovery"
 ```
 
-Provider identity, model, dimensions, and vector coverage are stored with the index. Changing that profile requires a full semantic reindex. Embedding finishes before a repository write begins, so provider failure cannot commit partial graph or vector coverage.
+- **Atomic writes**: Vectors are computed before SQLite mutations begin; provider errors leave the existing graph untouched.
+- **Graceful fallback**: If Ollama is unreachable, times out, lacks the model, or vector coverage is incomplete, queries automatically fall back to FTS5, entity, and graph retrieval with an additive `semanticDiagnostic`.
 
-At query time, an unavailable provider, timeout, invalid response, missing model, or incomplete vector profile falls back to FTS5/entity/graph retrieval. CLI and MCP outputs include an additive `semanticDiagnostic`; a usable lexical result is not converted into an error.
+---
 
-## Deterministic Entity Extraction
+## Context Packing and Graph Expansion
 
-Entity extraction is source-aware and favors precision. It is an interpretable heuristic, not general-purpose named-entity recognition and not a programming-language AST.
+`mdgraph context` (and `mdgraph_context`) starts from top-ranked search sections, performs bounded expansion over non-containment edges, and packs sections within `maxChars`.
 
-| Source | Inferred technical signals |
-|---|---|
-| Front matter and `Defines` / `定义` sections | Explicit definitions, including names otherwise suppressed by the stop list. |
-| Technical headings | API routes, Latin symbols, shaped configuration keys, and empty-call function forms. |
-| Ordinary prose | API routes, error codes, shaped uppercase or dotted configuration keys, and segmented CJK configuration keys. |
-| Standalone inline code | Structured signals plus a complete Latin or CJK symbol value. |
-| Fenced code | Structured signals, empty-call functions, declaration names, and bounded type-reference contexts. |
-| Markdown and WikiLinks | Structured link signals; WikiLink labels must look like a complete entity. |
+### Selection Priority and `knownFiles`
 
-Broad PascalCase scanning is intentionally absent from prose and code blocks. This avoids promoting words such as “The”, “When”, and “Note” to graph nodes. `entities.stopEntities` suppresses every inferred reference kind; author-declared definitions remain authoritative.
+Candidates share a single `maxChars` budget in this priority order:
 
-Unicode-aware rules recognize CJK API paths such as `POST /接口/登录`, segmented keys such as `登录.认证.重试`, and empty-call identifiers such as `验证登录()` or `認証を確認()`. Route boundaries prevent a file path such as `src/auth/session.ts` from also emitting the truncated route `/auth/session.ts`. Bare CJK prose is not inferred as an entity without explicit structural evidence.
+1. **Known files (`knownFiles`)**: Accepts document paths, explicit `path#anchor` targets, and indexed source refs. Short documents contribute full sections within their share; longer documents contribute up to four file-scoped FTS sections (BM25 order) plus an overview, redistributing unused capacity across files.
+2. **Direct search hits**: Ordered by relevance. Long queries share the remaining budget proportionally to candidate length; short queries allocate an initial share across up to six direct candidates.
+3. **Graph-expanded neighbors**: Traversed across `LINKS_TO`, `DEPENDS_ON`, `IMPLEMENTS`, and `REFERENCES_SOURCE` edges in document-round-robin order, preserving the full `edgePath`.
 
-## Context Packing
+### Packing Strategies and Type Preference
 
-`context` starts from ranked search sections, performs bounded graph expansion through non-containment edges, and packs selected sections under a character budget.
+- **Default (`mmr-style-document-round-robin`)**: Introduces known files first, preserves direct-hit relevance order, and round-robins graph neighbors by document—preventing a top document's sections from being buried behind weaker docs while remaining fast and deterministic.
+- **True MMR (`--packing mmr` / `packingStrategy: "mmr"`)**: Within each priority tier, maximizes:
+  ```text
+  lambda * queryRelevance - (1 - lambda) * maximumSimilarityToSelected
+  ```
+  Uses stored vectors for candidate similarity when both chunks have them, otherwise falls back to deterministic Unicode-token Jaccard similarity. Same-document candidates with similarity `>= 0.8` to an already selected section are pruned, while every distinct document's first candidate is preserved. Tune with `--mmr-lambda <0..1>`.
+- **Preferred document type (`--prefer-type` / `preferType`)**: Promotes the top-ranked direct hit of the chosen `DocumentKind` (such as `runbook` during incident response) to the first direct-hit slot without excluding other types.
 
-The default retains the selector `mmr-style-document-round-robin`. Known-file evidence is introduced across documents first; other direct search hits keep their relevance order, followed by document-round-robin graph expansion. This prevents a highly ranked section from being delayed behind many lower-ranked documents. It remains deterministic and does not calculate pairwise relevance and redundancy.
+### Excerpt Recovery Fields
 
-Use `mdgraph context "session recovery" --prefer-type runbook` when investigating an operational issue. MCP and library callers pass `preferType: "runbook"`. Both packing strategies place the highest-ranked directly matched section of that type in the first direct-hit position after known files. Other document types and graph evidence remain eligible. With MMR, later selections account for the preferred section when measuring redundancy. If no direct hit matches the requested type, the ordinary ranking applies.
+Partial sections start around the most query-relevant paragraph, carry `truncated: true`, and report exact `lines` (`start` / `end`). Items retain `nodeId`, `documentId`, `sectionId`, `anchor`, `sourceRefs`, and `riskNotes` for targeted follow-up reads.
 
-MCP `knownFiles` and library options accept document paths, explicit `path#anchor` sections, and indexed source references. A short document contributes its complete sections when they fit its initial budget share. A longer document contributes up to four file-scoped FTS sections in BM25 order plus its overview. SQL applies the document restriction before the candidate limit. Source references use the same document selection through their existing graph edges; an explicit section keeps its identity.
-
-Known documents share the character budget according to their actual candidate sizes: short documents release unused capacity to longer documents. For queries with a group containing more than 12 grams, direct candidates share the remaining budget by actual text length before graph expansion. Short keyword queries use an initial per-section share based on at most six direct candidates.
-
-A partial section starts at a query-relevant paragraph, includes `truncated: true`, and reports the excerpt's actual line range. Use the retained path, section identity, or anchor to locate the complete source for a targeted Markdown read. Original content and optional card summaries together remain bounded by `maxChars`.
-
-True MMR is opt-in:
+Inspect scoring and pruning details with:
 
 ```bash
 mdgraph context --packing mmr --mmr-lambda 0.65 --debug --json \
-  --path /path/to/project "session recovery"
+  --path "/path/to/project" "session recovery"
 ```
 
-MCP callers select the same behavior with `packingStrategy: "mmr"`; CLI and library callers may also provide `mmrLambda`. Within the known-file, direct-search, and graph-expansion priority tiers, MMR maximizes:
+---
 
-```text
-lambda * queryRelevance - (1 - lambda) * maximumSimilarityToSelected
+## Node Traversal and Knowledge Cards
+
+### Multi-hop Graph Traversal
+
+Pass `--direction` (`in` or `out`), `--depth`, or `--limit` to `mdgraph node` (or `mdgraph_node`) to inspect upstream or downstream impact:
+
+```bash
+mdgraph node "src/auth/AuthService.ts" --direction in --depth 2 --path "/path/to/project"
 ```
 
-Candidate similarity uses stored vectors for the configured provider/model when both chunks have them. Otherwise it uses deterministic Unicode-token Jaccard similarity. Same-document candidates at least `0.8` similar to an already selected section are pruned, while the first candidate from another document is preserved as cross-document evidence.
+- Paths are sorted by hop count and retain each step's edge direction (`edgeFromId` / `edgeToId`), kind, provenance, and confidence.
+- Querying a document checks edges across all of its sections; if a path continues through another section of the same document, `viaDocument` identifies the bridge document.
 
-Every result includes `packing` metadata. `--debug` additionally reports candidate and graph-expansion counts, similarity source, lambda, per-item relevance and redundancy scores, pruned duplicates, and budget truncation.
+### Dynamic Knowledge Cards (Experimental)
 
-## Limits and Evaluation
+`node` assembles a non-persisted `card` summarizing identity, definitions, source refs, related documents, and bounded `nextReads`. References carry an `association` tag distinguishing:
+- `direct`: Facts owned directly by the node.
+- `inherited`: Document-level context inherited by a section.
+- `related`: Indirect background reached through linked entities or documents (does not imply an entity directly implements every cited file).
 
-- CJK n-grams improve lexical matching but do not provide morphology, word segmentation, translation, or synonym understanding.
-- Entity rules recognize bounded technical shapes; projects should use explicit front matter for authoritative domain entities.
-- Embedding quality depends on the chosen model and target corpus. Repository fixtures verify integration behavior, not universal model quality.
-- MMR reduces measured redundancy on the repository fixture, but its best lambda and similarity threshold remain corpus-dependent.
-
-See [Evaluation](Evaluation_Questions.md) for public `eval` commands, regression suites, and the limits of the recorded evidence. See [Operations](Operations.md) for index freshness and provider failure recovery.
-
-## Exact entity queries and Knowledge Cards
-
-Search first checks the normalized complete query against indexed entities, including Chinese names and lowercase configuration keys. Definitions declared only in front matter still return their matched entity even when the section text does not repeat it.
-
-`node` responses include a deterministic Knowledge Card with stable node identity, definitions, source references, relationships, and evidence. The card's `maxChars` budget measures serialized JSON characters (default 4,000). Optional lists and display text are shortened with omission counts or `…`; node identity is preserved. A budget too small for the required structure and truncation diagnostics produces an explicit error. Context adds complete card summaries only when its remaining text budget can accommodate them; Markdown content already packed is preserved.
+Card JSON defaults to a `4,000`-character budget, prioritizing `direct` facts during truncation. `context` adds `cardSummary` to top items only from spare character budget left after original Markdown content is packed.

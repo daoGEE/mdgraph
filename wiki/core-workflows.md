@@ -1,19 +1,19 @@
 ---
 wiki_id: core-workflows
-evidence_hash: c31fb4f27241f751261ef0f0740e0a3d8d9f09259a47721f6b91b83be49eab21
+evidence_hash: d8e05cbc01aa55d88cbbdcc976c31b903084b0424290ea84e45181b434136260
 source_docs:
   - docs/ZH/Retrieval_and_Context.md
-  - docs/ZH/Structured_Query_and_Relationships.md
+  - docs/ZH/Governance_and_Wiki.md
   - agent-pack/prompts/relationship-trace.md
   - docs/EN/Retrieval_and_Context.md
-  - docs/EN/Structured_Query_and_Relationships.md
-  - docs/ZH/Knowledge_Cards_and_Wiki_Workflow.md
+  - docs/EN/Governance_and_Wiki.md
   - agent-pack/prompts/task-start-context.md
-  - docs/EN/Knowledge_Cards_and_Wiki_Workflow.md
   - agent-pack/README.md
-  - docs/EN/Architecture.md
-  - docs/EN/Evaluation_Questions.md
+  - docs/EN/Architecture_and_Contracts.md
+  - docs/EN/Evaluation_and_Release.md
   - docs/EN/Operations.md
+  - docs/EN/Quick_Start_and_Markdown_Guide.md
+  - docs/EN/Agent_Integration.md
 source_refs:
   - src/bin/mdgraph.ts
   - src/db/connection.ts

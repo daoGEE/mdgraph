@@ -9,4 +9,4 @@ Use MDGraph to prepare evidence, then author the Markdown after reading the sour
 5. Run `wiki verify`; fix the affected page's maintenance, link, and evidence issues. Do not delete orphaned pages automatically.
 6. Execute the key documented user steps and record the revision, commands, results, and limitations separately. Verification does not evaluate prose correctness.
 
-See the [Knowledge Cards and Wiki Workflow](../../docs/EN/Knowledge_Cards_and_Wiki_Workflow.md) guide and the [reusable Wiki authoring skill](../skills/wiki-authoring/SKILL.md) for the full maintenance contract.
+See the [Governance and Wiki Workflow](../../docs/EN/Governance_and_Wiki.md) guide and the [reusable Wiki authoring skill](../skills/wiki-authoring/SKILL.md) for the full maintenance contract.

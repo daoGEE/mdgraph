@@ -6,7 +6,7 @@ applyTo: ["docs/**/*.md", "src/**/*.ts", "package.json", "tsconfig.json"]
 
 # MDGraph 架构说明
 
-- 改架构、数据模型、查询行为、CLI/MCP 接口前，先读 [Architecture.md](/docs/EN/Architecture.md)、相关 `src/` 模块和对应测试。如果实现行为变化，在同一改动中更新相关文档和测试。
+- 改架构、数据模型、查询行为、CLI/MCP 接口前，先读 [Architecture_and_Contracts.md](/docs/EN/Architecture_and_Contracts.md)、相关 `src/` 模块和对应测试。如果实现行为变化，在同一改动中更新相关文档和测试。
 - 保持产品边界窄而硬：服务 AI 编程项目文档的跨文档推理，不扩展成通用知识库、重型图数据库或云依赖 RAG。
 - 保持管线形状稳定：scanner -> parser -> extractor/resolver -> SQLite storage -> query engine -> CLI/MCP。
 - SQLite + FTS5 是 MVP 的存储/搜索基础；本地 hash embedding 只是可选增强层，不能成为默认必需能力。

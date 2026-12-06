@@ -1,18 +1,17 @@
 ---
 wiki_id: architecture
-evidence_hash: d1a8b1c6775d0b03924ad19e277a597f8b6937106cd7c81f02ac4f8477705b7c
+evidence_hash: f9ae2becebbd73cadcfb2bf0a6c6bd33b18aabbb536457e2db86ec98bbbc944e
 source_docs:
-  - docs/ZH/Architecture.md
-  - docs/EN/Architecture.md
-  - docs/ZH/Knowledge_Cards_and_Wiki_Workflow.md
+  - docs/ZH/Architecture_and_Contracts.md
+  - docs/EN/Architecture_and_Contracts.md
+  - docs/ZH/Governance_and_Wiki.md
+  - docs/ZH/Retrieval_and_Context.md
   - AGENTS.md
   - CONTRIBUTING.md
-  - docs/EN/Public_Contracts.md
   - docs/EN/README.md
   - docs/EN/Retrieval_and_Context.md
-  - docs/EN/Structured_Query_and_Relationships.md
-  - docs/ZH/Public_Contracts_1.0.md
-  - docs/ZH/Public_Contracts.md
+  - docs/EN/Governance_and_Wiki.md
+  - docs/ZH/CLI_and_Config_Reference.md
   - docs/ZH/README.md
 source_refs:
   - src/bin/mdgraph.ts

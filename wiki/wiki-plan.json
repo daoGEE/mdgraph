@@ -1,8 +1,8 @@
 {
   "format": "mdgraph-wiki-plan",
   "formatVersion": 2,
-  "graphHash": "58c8b402ca13642c5757ace7dfcb454bb802aa00594e90d4d5141fb938306db3",
-  "sourceHash": "3da6789ee4b15dee47a668335d4630b79c6505a700253e729662ad82e02fc55d",
+  "graphHash": "5deebb182cfc6a8ce98dbff104bdbb62854a80eb184a70b09f10bcbcf1c39d8d",
+  "sourceHash": "865d33d8770f664d7e0ba5e6bd48374e290dc83d8f08212bbb12d702abc89d41",
   "wikiDir": "wiki",
   "strictFreshness": {
     "state": "fresh",
@@ -34,7 +34,9 @@
         "document:6a962343f9021c7586ee",
         "document:b45317a7f85feff6dd28",
         "document:393ed3620976eee70c58",
-        "document:234b5c9ec85546293f9b"
+        "document:234b5c9ec85546293f9b",
+        "document:4c211ea478ebf43ad8c9",
+        "document:0a95af63116a89424b4b"
       ],
       "sourceRefs": [
         "server.json"
@@ -43,18 +45,18 @@
         "product positioning and non-goals",
         "installation indexing first query"
       ],
-      "evidenceHash": "d41f05ca1d858f7601e3d3e1d3ede0476196b312806801ce16e6ed5006a3b5e8",
+      "evidenceHash": "81be9b2ee3e8b57d7dbe13e28a0561e754ede8438fa4c5d77ca21fbfec2588c2",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:8f67f633956bd089da71",
             "path": "README-ZH.md",
-            "hash": "bcb78e34d847de262d637cab0fe1683282f3244fab6ed91a837080bc23fec15d"
+            "hash": "419b9f1563384ce6b174af9c7ba3ea1752170a94603a7043e22937efb4f9f8a9"
           },
           {
             "id": "document:74000154224547605c60",
             "path": "README.md",
-            "hash": "156d1bfb0cf0ecf53ebfe5b3babd4971d1b648bfa3acddbc7004444043524842"
+            "hash": "94eed706569fd1a1092f9eadaad5dba3796aad522991f055e4a0fd2ea652f5d1"
           },
           {
             "id": "document:07bb28e88d8cc03adc77",
@@ -64,27 +66,27 @@
           {
             "id": "document:5a6d2d240750c8cbd406",
             "path": "docs/EN/README.md",
-            "hash": "6ee9c11b9c79a3211d21d0414bbbbff0206e1d94b534def346ab8c724c3ff2be"
+            "hash": "2ddb1e5258f73227b52e75fbca8604173e8846a061c8f13bddc180e1ca65fa43"
           },
           {
             "id": "document:6d45106c2e1ac9d7b990",
             "path": "docs/ZH/README.md",
-            "hash": "8c5f2b87b3a6771a093a6dac530c58ae63815256cf8370728210a0ab6f7ce1bc"
+            "hash": "17dac313c1e276798c7743e4fc08599773a6ae4c9273477b19631a05d7a13136"
           },
           {
             "id": "document:1e6a3007f6e167ecdcde",
             "path": "AGENTS.md",
-            "hash": "b1930de778acf73b2d1742d0f614ba71efa3db10f0bdb18e5444ef64dcc802e5"
+            "hash": "ebf276678513493bbb2b19924a2ff1e84644fa7a73ef9da133c0c095e563414b"
           },
           {
             "id": "document:5b0890d463a3c226ce10",
             "path": "CHANGELOG.md",
-            "hash": "2ab329b62728a7f1fc69bf32209b8100d95775a051e81a7788ef3e84175c31e3"
+            "hash": "4da5b42317544186e924c503e71fc8c3063b77fd4bffd0b2e9e084d424b73d7b"
           },
           {
             "id": "document:69a08c1c5ece0db00859",
             "path": "CONTRIBUTING.md",
-            "hash": "387e0ffcca860aaae322750f187c4d6f1a49ec0948fb580a099fde2c57e5f80e"
+            "hash": "ce76d3f5fc01c837570417f1f7f17803071104b9ff12ca5e8e260bde1d33874f"
           },
           {
             "id": "document:6a962343f9021c7586ee",
@@ -105,12 +107,22 @@
             "id": "document:234b5c9ec85546293f9b",
             "path": "agent-pack/prompts/status-doctor.md",
             "hash": "4c29c91f1713e351263199ac4f97e9659ea8751620e9a102185731d213b54d12"
+          },
+          {
+            "id": "document:4c211ea478ebf43ad8c9",
+            "path": "docs/EN/Quick_Start_and_Markdown_Guide.md",
+            "hash": "058dfaccd5e8252968c4027eef95fe7eb8abd2874acdf5c1a5621170d1d211a0"
+          },
+          {
+            "id": "document:0a95af63116a89424b4b",
+            "path": "docs/ZH/Quick_Start_and_Markdown_Guide.md",
+            "hash": "6f68ee0a94df8c8e60d912f0de1d66b575d62999ed746504ebcfa8d2105a1792"
           }
         ],
         "sourceRefs": [
           {
             "path": "server.json",
-            "fingerprint": "01c577aa03b1d3ee1871d4a28e872248de564509f235b896ffbe21cfbf4b2637"
+            "fingerprint": "25c52a41bcd06c4c6ba2a46bb87b7458932b2ac970896688eef5ee3b50b21233"
           }
         ]
       },
@@ -131,17 +143,16 @@
         "Tradeoffs and extension points"
       ],
       "documentIds": [
-        "document:3b8753f801b69ad79a8f",
-        "document:58c1e7c0f7a50d9e9e17",
-        "document:378d5ea11a90afd6ddba",
+        "document:f560cad3ea7fff838103",
+        "document:fdc8dda4be1d34e0fa5d",
+        "document:65edd44eedbe7fd183e0",
+        "document:0319cf484f63a93e2cf1",
         "document:1e6a3007f6e167ecdcde",
         "document:69a08c1c5ece0db00859",
-        "document:7d8640364f640c930cd9",
         "document:5a6d2d240750c8cbd406",
         "document:d39eab03dd9a982acc78",
-        "document:0a1b3f02e98407b82644",
-        "document:191a9050f50f5a821992",
-        "document:6f9470c362ec8ecd31d4",
+        "document:0a0c688072e306cb535e",
+        "document:3b6068cf4e085f0f23fe",
         "document:6d45106c2e1ac9d7b990"
       ],
       "sourceRefs": [
@@ -177,74 +188,69 @@
         "implemented architecture module boundaries",
         "architecture decisions and tradeoffs"
       ],
-      "evidenceHash": "d1a8b1c6775d0b03924ad19e277a597f8b6937106cd7c81f02ac4f8477705b7c",
+      "evidenceHash": "f9ae2becebbd73cadcfb2bf0a6c6bd33b18aabbb536457e2db86ec98bbbc944e",
       "dependencySnapshot": {
         "documents": [
           {
-            "id": "document:3b8753f801b69ad79a8f",
-            "path": "docs/ZH/Architecture.md",
-            "hash": "4e4997e840ae2bfa1957fa1f9280ea9376f51f692dc2b53abe2d4f03822af053"
+            "id": "document:f560cad3ea7fff838103",
+            "path": "docs/ZH/Architecture_and_Contracts.md",
+            "hash": "6f21a4dd722a1d116adc9a539ec32acbda219e9cb3a168ecae5680ff1a659315"
           },
           {
-            "id": "document:58c1e7c0f7a50d9e9e17",
-            "path": "docs/EN/Architecture.md",
-            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
+            "id": "document:fdc8dda4be1d34e0fa5d",
+            "path": "docs/EN/Architecture_and_Contracts.md",
+            "hash": "04458034d946a0f9fefc59affe301f832df39276a2407e65e0c162b408017c5e"
           },
           {
-            "id": "document:378d5ea11a90afd6ddba",
-            "path": "docs/ZH/Knowledge_Cards_and_Wiki_Workflow.md",
-            "hash": "7f4ab95e96335646f42263337bec4c4145c4d9cd601c28c80f77e5279613bf19"
+            "id": "document:65edd44eedbe7fd183e0",
+            "path": "docs/ZH/Governance_and_Wiki.md",
+            "hash": "55bfd574ef2e57e846923df04122dd069ecb7a3dbce41302bc7a8fa840b42f36"
+          },
+          {
+            "id": "document:0319cf484f63a93e2cf1",
+            "path": "docs/ZH/Retrieval_and_Context.md",
+            "hash": "fcf70bd192c37f8402b6d5aae54175e936c23ef574a44c96b42cc83dba75a104"
           },
           {
             "id": "document:1e6a3007f6e167ecdcde",
             "path": "AGENTS.md",
-            "hash": "b1930de778acf73b2d1742d0f614ba71efa3db10f0bdb18e5444ef64dcc802e5"
+            "hash": "ebf276678513493bbb2b19924a2ff1e84644fa7a73ef9da133c0c095e563414b"
           },
           {
             "id": "document:69a08c1c5ece0db00859",
             "path": "CONTRIBUTING.md",
-            "hash": "387e0ffcca860aaae322750f187c4d6f1a49ec0948fb580a099fde2c57e5f80e"
-          },
-          {
-            "id": "document:7d8640364f640c930cd9",
-            "path": "docs/EN/Public_Contracts.md",
-            "hash": "521ae59e78115ec42339343db5774ef9e6e379d43df4acdf4bfb50138db1c1a1"
+            "hash": "ce76d3f5fc01c837570417f1f7f17803071104b9ff12ca5e8e260bde1d33874f"
           },
           {
             "id": "document:5a6d2d240750c8cbd406",
             "path": "docs/EN/README.md",
-            "hash": "6ee9c11b9c79a3211d21d0414bbbbff0206e1d94b534def346ab8c724c3ff2be"
+            "hash": "2ddb1e5258f73227b52e75fbca8604173e8846a061c8f13bddc180e1ca65fa43"
           },
           {
             "id": "document:d39eab03dd9a982acc78",
             "path": "docs/EN/Retrieval_and_Context.md",
-            "hash": "ee773d8b6ce4ada3b0e406e0b70bd0ad7ae27256725031fe21203973f5ce71e9"
+            "hash": "37647d279c1564101e9b0f661b67517f6c3267244adbf1dd5a3fcca48852988f"
           },
           {
-            "id": "document:0a1b3f02e98407b82644",
-            "path": "docs/EN/Structured_Query_and_Relationships.md",
-            "hash": "ad0266a6785a5ec85ab9d80e91e168152d586f8042cad3bfb21770b004ca2281"
+            "id": "document:0a0c688072e306cb535e",
+            "path": "docs/EN/Governance_and_Wiki.md",
+            "hash": "f192def33f9917338ef36e34646f3e93d00b013f512664c07b813d485358cb1f"
           },
           {
-            "id": "document:191a9050f50f5a821992",
-            "path": "docs/ZH/Public_Contracts_1.0.md",
-            "hash": "c18a5384c448e5e40dab9e881a5965db6e2b9676de91b273ffdba8125c654312"
-          },
-          {
-            "id": "document:6f9470c362ec8ecd31d4",
-            "path": "docs/ZH/Public_Contracts.md",
-            "hash": "75a08a7afa1f1ad6d93251cd8ef919b1a533f8191b9c150313fd4483688ae777"
+            "id": "document:3b6068cf4e085f0f23fe",
+            "path": "docs/ZH/CLI_and_Config_Reference.md",
+            "hash": "61f890be060c4e643f511b28440fa642dd50c191c1e8b993a80b58a0b760cced"
           },
           {
             "id": "document:6d45106c2e1ac9d7b990",
             "path": "docs/ZH/README.md",
-            "hash": "8c5f2b87b3a6771a093a6dac530c58ae63815256cf8370728210a0ab6f7ce1bc"
+            "hash": "17dac313c1e276798c7743e4fc08599773a6ae4c9273477b19631a05d7a13136"
           }
         ],
         "sourceRefs": [
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+            "fingerprint": "f4a822616795ff5d8e4b6133e34e899c7f7e466cbee7de15aeda2413731f2696"
           },
           {
             "path": "src/bundle/bundle.ts",
@@ -256,7 +262,7 @@
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
+            "fingerprint": "744a306bd87a6c584a7094657c206a49b6b39adf49343e3976b163c48e2482d6"
           },
           {
             "path": "src/db/schema.sql",
@@ -272,7 +278,7 @@
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
+            "fingerprint": "34ca4948f96709b1569fb8949131ccbfb8640b6eb45c70634f9bc8e76f568754"
           },
           {
             "path": "src/parser/document-identities.ts",
@@ -284,7 +290,7 @@
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
+            "fingerprint": "dc016de83e694f816a1ded2fb2e9fb1afae1b037508f83b56e61a7434fa503fe"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -300,7 +306,7 @@
           },
           {
             "path": "src/query/structured-query.ts",
-            "fingerprint": "0f347c48c75a8fcbe310fb35047085fa79af03ab48a33422246c5c1b7f3e1d43"
+            "fingerprint": "04cce26116d26190e4dfc9ff865b9bf95d3c28b37997198b30eae1dc15dbb027"
           },
           {
             "path": "src/query/trace.ts",
@@ -328,7 +334,7 @@
           },
           {
             "path": "src/types.ts",
-            "fingerprint": "22c30bfa843fb9e875754e02c5f8ccfb02bc3ae26b1d3901060c28337be14be7"
+            "fingerprint": "ffdd22bf0e327687b9faf7593c3a4a4596fa25c369995b1a89b0bd88ba16768d"
           },
           {
             "path": "src/wiki/wiki-dependencies.ts",
@@ -370,17 +376,17 @@
       ],
       "documentIds": [
         "document:0319cf484f63a93e2cf1",
-        "document:f86376f234c2f0c5f825",
+        "document:65edd44eedbe7fd183e0",
         "document:393ed3620976eee70c58",
         "document:d39eab03dd9a982acc78",
-        "document:0a1b3f02e98407b82644",
-        "document:378d5ea11a90afd6ddba",
+        "document:0a0c688072e306cb535e",
         "document:7f254a7beff8008f7103",
-        "document:e92601c8d33f2a6deec8",
         "document:07bb28e88d8cc03adc77",
-        "document:58c1e7c0f7a50d9e9e17",
-        "document:0af6411942f24677ee24",
-        "document:55c0ef382570d9ffb2ce"
+        "document:fdc8dda4be1d34e0fa5d",
+        "document:efc7a8d776328bf7b902",
+        "document:55c0ef382570d9ffb2ce",
+        "document:4c211ea478ebf43ad8c9",
+        "document:af133f14bf65e519260f"
       ],
       "sourceRefs": [
         "src/bin/mdgraph.ts",
@@ -415,18 +421,18 @@
         "core indexing and retrieval workflows",
         "agent search context node trace workflow"
       ],
-      "evidenceHash": "c31fb4f27241f751261ef0f0740e0a3d8d9f09259a47721f6b91b83be49eab21",
+      "evidenceHash": "d8e05cbc01aa55d88cbbdcc976c31b903084b0424290ea84e45181b434136260",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:0319cf484f63a93e2cf1",
             "path": "docs/ZH/Retrieval_and_Context.md",
-            "hash": "8998de5f8dc5eeb8c8422568c9413c3d000ed6b2691c1afea3faab39eeb73cb4"
+            "hash": "fcf70bd192c37f8402b6d5aae54175e936c23ef574a44c96b42cc83dba75a104"
           },
           {
-            "id": "document:f86376f234c2f0c5f825",
-            "path": "docs/ZH/Structured_Query_and_Relationships.md",
-            "hash": "5da192755a055f621bd7f79c3894ca8bd26e816454cbce7b0de87ab19208a17f"
+            "id": "document:65edd44eedbe7fd183e0",
+            "path": "docs/ZH/Governance_and_Wiki.md",
+            "hash": "55bfd574ef2e57e846923df04122dd069ecb7a3dbce41302bc7a8fa840b42f36"
           },
           {
             "id": "document:393ed3620976eee70c58",
@@ -436,17 +442,12 @@
           {
             "id": "document:d39eab03dd9a982acc78",
             "path": "docs/EN/Retrieval_and_Context.md",
-            "hash": "ee773d8b6ce4ada3b0e406e0b70bd0ad7ae27256725031fe21203973f5ce71e9"
+            "hash": "37647d279c1564101e9b0f661b67517f6c3267244adbf1dd5a3fcca48852988f"
           },
           {
-            "id": "document:0a1b3f02e98407b82644",
-            "path": "docs/EN/Structured_Query_and_Relationships.md",
-            "hash": "ad0266a6785a5ec85ab9d80e91e168152d586f8042cad3bfb21770b004ca2281"
-          },
-          {
-            "id": "document:378d5ea11a90afd6ddba",
-            "path": "docs/ZH/Knowledge_Cards_and_Wiki_Workflow.md",
-            "hash": "7f4ab95e96335646f42263337bec4c4145c4d9cd601c28c80f77e5279613bf19"
+            "id": "document:0a0c688072e306cb535e",
+            "path": "docs/EN/Governance_and_Wiki.md",
+            "hash": "f192def33f9917338ef36e34646f3e93d00b013f512664c07b813d485358cb1f"
           },
           {
             "id": "document:7f254a7beff8008f7103",
@@ -454,35 +455,40 @@
             "hash": "467656eee20810c85f043d87665cef3beea09ccb4817cc0a59d4d5636b3faafa"
           },
           {
-            "id": "document:e92601c8d33f2a6deec8",
-            "path": "docs/EN/Knowledge_Cards_and_Wiki_Workflow.md",
-            "hash": "92dec5b56184f4299812db3f1c05119f093afc81546635bf7d0d6052ed8817e3"
-          },
-          {
             "id": "document:07bb28e88d8cc03adc77",
             "path": "agent-pack/README.md",
             "hash": "06dfaa4c67914767a4cc4bd36cb56d809bdf61a4c4775e2bc5c5572b42bf36ad"
           },
           {
-            "id": "document:58c1e7c0f7a50d9e9e17",
-            "path": "docs/EN/Architecture.md",
-            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
+            "id": "document:fdc8dda4be1d34e0fa5d",
+            "path": "docs/EN/Architecture_and_Contracts.md",
+            "hash": "04458034d946a0f9fefc59affe301f832df39276a2407e65e0c162b408017c5e"
           },
           {
-            "id": "document:0af6411942f24677ee24",
-            "path": "docs/EN/Evaluation_Questions.md",
-            "hash": "d7969bb0ed8b1e82c118ecc62f1ed3cbc0852f3e13d95a335ba0c1993df12170"
+            "id": "document:efc7a8d776328bf7b902",
+            "path": "docs/EN/Evaluation_and_Release.md",
+            "hash": "edda311ced1acda6b2e98a736e8e68cedfff323cb9991638e0a759f5d0e1f74c"
           },
           {
             "id": "document:55c0ef382570d9ffb2ce",
             "path": "docs/EN/Operations.md",
-            "hash": "e0e5aace6396707a420b87b6e953315a3235a78b04c404dd64857ac70f8a6b74"
+            "hash": "64097d18067ed805e8cd144f97462a534c5ce294a3fc803b17f03eb5dc293e83"
+          },
+          {
+            "id": "document:4c211ea478ebf43ad8c9",
+            "path": "docs/EN/Quick_Start_and_Markdown_Guide.md",
+            "hash": "058dfaccd5e8252968c4027eef95fe7eb8abd2874acdf5c1a5621170d1d211a0"
+          },
+          {
+            "id": "document:af133f14bf65e519260f",
+            "path": "docs/EN/Agent_Integration.md",
+            "hash": "cb838ac0ecd7b4c654db23437543ffa9a82bdc55da1b5bb3046c358ad43ab313"
           }
         ],
         "sourceRefs": [
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+            "fingerprint": "f4a822616795ff5d8e4b6133e34e899c7f7e466cbee7de15aeda2413731f2696"
           },
           {
             "path": "src/db/connection.ts",
@@ -490,7 +496,7 @@
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
+            "fingerprint": "744a306bd87a6c584a7094657c206a49b6b39adf49343e3976b163c48e2482d6"
           },
           {
             "path": "src/db/schema.sql",
@@ -506,11 +512,11 @@
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
+            "fingerprint": "34ca4948f96709b1569fb8949131ccbfb8640b6eb45c70634f9bc8e76f568754"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
+            "fingerprint": "dc016de83e694f816a1ded2fb2e9fb1afae1b037508f83b56e61a7434fa503fe"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -526,7 +532,7 @@
           },
           {
             "path": "src/query/structured-query.ts",
-            "fingerprint": "0f347c48c75a8fcbe310fb35047085fa79af03ab48a33422246c5c1b7f3e1d43"
+            "fingerprint": "04cce26116d26190e4dfc9ff865b9bf95d3c28b37997198b30eae1dc15dbb027"
           },
           {
             "path": "src/query/trace.ts",
@@ -558,7 +564,7 @@
           },
           {
             "path": "src/types.ts",
-            "fingerprint": "22c30bfa843fb9e875754e02c5f8ccfb02bc3ae26b1d3901060c28337be14be7"
+            "fingerprint": "ffdd22bf0e327687b9faf7593c3a4a4596fa25c369995b1a89b0bd88ba16768d"
           },
           {
             "path": "src/watcher/file-watcher.ts",
@@ -609,8 +615,8 @@
       "documentIds": [
         "document:69a08c1c5ece0db00859",
         "document:1e6a3007f6e167ecdcde",
-        "document:58c1e7c0f7a50d9e9e17",
-        "document:0af6411942f24677ee24",
+        "document:fdc8dda4be1d34e0fa5d",
+        "document:efc7a8d776328bf7b902",
         "document:8f67f633956bd089da71",
         "document:74000154224547605c60"
       ],
@@ -635,38 +641,38 @@
         "development setup build test commands",
         "contribution conventions and repository boundaries"
       ],
-      "evidenceHash": "5113e1f91f942865b010ebed53d73b045129681828d928058442b0f05fb2b3df",
+      "evidenceHash": "1e02a51142b31e662ce7301342f1004e61aec4bc004533a31dddc805240cdcfd",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:69a08c1c5ece0db00859",
             "path": "CONTRIBUTING.md",
-            "hash": "387e0ffcca860aaae322750f187c4d6f1a49ec0948fb580a099fde2c57e5f80e"
+            "hash": "ce76d3f5fc01c837570417f1f7f17803071104b9ff12ca5e8e260bde1d33874f"
           },
           {
             "id": "document:1e6a3007f6e167ecdcde",
             "path": "AGENTS.md",
-            "hash": "b1930de778acf73b2d1742d0f614ba71efa3db10f0bdb18e5444ef64dcc802e5"
+            "hash": "ebf276678513493bbb2b19924a2ff1e84644fa7a73ef9da133c0c095e563414b"
           },
           {
-            "id": "document:58c1e7c0f7a50d9e9e17",
-            "path": "docs/EN/Architecture.md",
-            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
+            "id": "document:fdc8dda4be1d34e0fa5d",
+            "path": "docs/EN/Architecture_and_Contracts.md",
+            "hash": "04458034d946a0f9fefc59affe301f832df39276a2407e65e0c162b408017c5e"
           },
           {
-            "id": "document:0af6411942f24677ee24",
-            "path": "docs/EN/Evaluation_Questions.md",
-            "hash": "d7969bb0ed8b1e82c118ecc62f1ed3cbc0852f3e13d95a335ba0c1993df12170"
+            "id": "document:efc7a8d776328bf7b902",
+            "path": "docs/EN/Evaluation_and_Release.md",
+            "hash": "edda311ced1acda6b2e98a736e8e68cedfff323cb9991638e0a759f5d0e1f74c"
           },
           {
             "id": "document:8f67f633956bd089da71",
             "path": "README-ZH.md",
-            "hash": "bcb78e34d847de262d637cab0fe1683282f3244fab6ed91a837080bc23fec15d"
+            "hash": "419b9f1563384ce6b174af9c7ba3ea1752170a94603a7043e22937efb4f9f8a9"
           },
           {
             "id": "document:74000154224547605c60",
             "path": "README.md",
-            "hash": "156d1bfb0cf0ecf53ebfe5b3babd4971d1b648bfa3acddbc7004444043524842"
+            "hash": "94eed706569fd1a1092f9eadaad5dba3796aad522991f055e4a0fd2ea652f5d1"
           }
         ],
         "sourceRefs": [
@@ -680,11 +686,11 @@
           },
           {
             "path": "scripts/smoke-pack.mjs",
-            "fingerprint": "a5f26e65ef697640e5753665102ac8c3b7a13135d54c8626194e0ae53f923359"
+            "fingerprint": "d634c56ed7c561a2bbd24a9aebca5d1d5c32d8d84104e65d97aff3c7bfaab8bf"
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
+            "fingerprint": "744a306bd87a6c584a7094657c206a49b6b39adf49343e3976b163c48e2482d6"
           },
           {
             "path": "src/db/schema.sql",
@@ -696,7 +702,7 @@
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
+            "fingerprint": "dc016de83e694f816a1ded2fb2e9fb1afae1b037508f83b56e61a7434fa503fe"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -716,7 +722,7 @@
           },
           {
             "path": "src/types.ts",
-            "fingerprint": "22c30bfa843fb9e875754e02c5f8ccfb02bc3ae26b1d3901060c28337be14be7"
+            "fingerprint": "ffdd22bf0e327687b9faf7593c3a4a4596fa25c369995b1a89b0bd88ba16768d"
           },
           {
             "path": "src/wiki/wiki-dependencies.ts",
@@ -752,13 +758,12 @@
         "document:27a30ef49dab21df6e0f",
         "document:55c0ef382570d9ffb2ce",
         "document:234b5c9ec85546293f9b",
-        "document:65e845912ccc3a26fef0",
-        "document:2cf8bb3d2406ff1340fa",
+        "document:efc7a8d776328bf7b902",
+        "document:36f81db587b3ecdb579b",
         "document:07bb28e88d8cc03adc77",
         "document:5b0890d463a3c226ce10",
-        "document:0af6411942f24677ee24",
-        "document:4c8106ea0d3b12529fd4",
-        "document:7d8640364f640c930cd9",
+        "document:fdc8dda4be1d34e0fa5d",
+        "document:0d230692cbc24e18d692",
         "document:5a6d2d240750c8cbd406",
         "document:d39eab03dd9a982acc78"
       ],
@@ -788,18 +793,18 @@
         "operations troubleshooting doctor freshness",
         "watch provider failure recovery"
       ],
-      "evidenceHash": "abb2c7257cbdc74a3d86172519dd95abb253ba0f7eb91a9f65d70b6316117564",
+      "evidenceHash": "cf044066628ba9bb1c9731df1d0d0751a392713047782e3b076d9f0b32dfeff2",
       "dependencySnapshot": {
         "documents": [
           {
             "id": "document:27a30ef49dab21df6e0f",
             "path": "docs/ZH/Operations.md",
-            "hash": "ded8b7828818d276f60543fd104ec18d66045fb38ea5f4cc147c90ce021dd611"
+            "hash": "57149bc2fb218835dddb6941f9c2ff275d1ab31a1bd11721887595f6800247d9"
           },
           {
             "id": "document:55c0ef382570d9ffb2ce",
             "path": "docs/EN/Operations.md",
-            "hash": "e0e5aace6396707a420b87b6e953315a3235a78b04c404dd64857ac70f8a6b74"
+            "hash": "64097d18067ed805e8cd144f97462a534c5ce294a3fc803b17f03eb5dc293e83"
           },
           {
             "id": "document:234b5c9ec85546293f9b",
@@ -807,14 +812,14 @@
             "hash": "4c29c91f1713e351263199ac4f97e9659ea8751620e9a102185731d213b54d12"
           },
           {
-            "id": "document:65e845912ccc3a26fef0",
-            "path": "docs/EN/Release_Checklist.md",
-            "hash": "1ad1f22a2444eac7e508351d97121015d3ebf096b48cd44ba5b669d9953051a5"
+            "id": "document:efc7a8d776328bf7b902",
+            "path": "docs/EN/Evaluation_and_Release.md",
+            "hash": "edda311ced1acda6b2e98a736e8e68cedfff323cb9991638e0a759f5d0e1f74c"
           },
           {
-            "id": "document:2cf8bb3d2406ff1340fa",
-            "path": "docs/ZH/Release_Checklist.md",
-            "hash": "3559295cce690796681867574dfbcd4b14560d4a71d1822f6e3aa2dd636d212d"
+            "id": "document:36f81db587b3ecdb579b",
+            "path": "docs/ZH/Evaluation_and_Release.md",
+            "hash": "1a432fb0e37b3685ae0ead159e2b737a71d5cb731530a029668afbaa8685485d"
           },
           {
             "id": "document:07bb28e88d8cc03adc77",
@@ -824,42 +829,37 @@
           {
             "id": "document:5b0890d463a3c226ce10",
             "path": "CHANGELOG.md",
-            "hash": "2ab329b62728a7f1fc69bf32209b8100d95775a051e81a7788ef3e84175c31e3"
+            "hash": "4da5b42317544186e924c503e71fc8c3063b77fd4bffd0b2e9e084d424b73d7b"
           },
           {
-            "id": "document:0af6411942f24677ee24",
-            "path": "docs/EN/Evaluation_Questions.md",
-            "hash": "d7969bb0ed8b1e82c118ecc62f1ed3cbc0852f3e13d95a335ba0c1993df12170"
+            "id": "document:fdc8dda4be1d34e0fa5d",
+            "path": "docs/EN/Architecture_and_Contracts.md",
+            "hash": "04458034d946a0f9fefc59affe301f832df39276a2407e65e0c162b408017c5e"
           },
           {
-            "id": "document:4c8106ea0d3b12529fd4",
-            "path": "docs/EN/Output_Contracts.md",
-            "hash": "d899421445271be66968cf3da074e6b7ce280c19b111db15d5e29a99e7e82427"
-          },
-          {
-            "id": "document:7d8640364f640c930cd9",
-            "path": "docs/EN/Public_Contracts.md",
-            "hash": "521ae59e78115ec42339343db5774ef9e6e379d43df4acdf4bfb50138db1c1a1"
+            "id": "document:0d230692cbc24e18d692",
+            "path": "docs/EN/CLI_and_Config_Reference.md",
+            "hash": "bc41e05fd3f384ede0fb4af45131d52a50a29d144ed6cb5c0f4e384bc2931f70"
           },
           {
             "id": "document:5a6d2d240750c8cbd406",
             "path": "docs/EN/README.md",
-            "hash": "6ee9c11b9c79a3211d21d0414bbbbff0206e1d94b534def346ab8c724c3ff2be"
+            "hash": "2ddb1e5258f73227b52e75fbca8604173e8846a061c8f13bddc180e1ca65fa43"
           },
           {
             "id": "document:d39eab03dd9a982acc78",
             "path": "docs/EN/Retrieval_and_Context.md",
-            "hash": "ee773d8b6ce4ada3b0e406e0b70bd0ad7ae27256725031fe21203973f5ce71e9"
+            "hash": "37647d279c1564101e9b0f661b67517f6c3267244adbf1dd5a3fcca48852988f"
           }
         ],
         "sourceRefs": [
           {
             "path": "server.json",
-            "fingerprint": "01c577aa03b1d3ee1871d4a28e872248de564509f235b896ffbe21cfbf4b2637"
+            "fingerprint": "25c52a41bcd06c4c6ba2a46bb87b7458932b2ac970896688eef5ee3b50b21233"
           },
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+            "fingerprint": "f4a822616795ff5d8e4b6133e34e899c7f7e466cbee7de15aeda2413731f2696"
           },
           {
             "path": "src/bundle/bundle.ts",
@@ -883,11 +883,11 @@
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
+            "fingerprint": "34ca4948f96709b1569fb8949131ccbfb8640b6eb45c70634f9bc8e76f568754"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
+            "fingerprint": "dc016de83e694f816a1ded2fb2e9fb1afae1b037508f83b56e61a7434fa503fe"
           },
           {
             "path": "src/query/search.ts",
@@ -911,7 +911,7 @@
           },
           {
             "path": "src/types.ts",
-            "fingerprint": "22c30bfa843fb9e875754e02c5f8ccfb02bc3ae26b1d3901060c28337be14be7"
+            "fingerprint": "ffdd22bf0e327687b9faf7593c3a4a4596fa25c369995b1a89b0bd88ba16768d"
           },
           {
             "path": "src/watcher/file-watcher.ts",
@@ -952,17 +952,13 @@
         "Compatibility status"
       ],
       "documentIds": [
-        "document:4c8106ea0d3b12529fd4",
-        "document:7d8640364f640c930cd9",
-        "document:6f9470c362ec8ecd31d4",
-        "document:58c1e7c0f7a50d9e9e17",
-        "document:8ef787cbcf51639c0cd8",
+        "document:fdc8dda4be1d34e0fa5d",
+        "document:0d230692cbc24e18d692",
+        "document:f560cad3ea7fff838103",
         "document:5a6d2d240750c8cbd406",
-        "document:65e845912ccc3a26fef0",
-        "document:0a1b3f02e98407b82644",
-        "document:3b8753f801b69ad79a8f",
-        "document:63fb439259cb90867327",
-        "document:191a9050f50f5a821992",
+        "document:efc7a8d776328bf7b902",
+        "document:0a0c688072e306cb535e",
+        "document:3b6068cf4e085f0f23fe",
         "document:6d45106c2e1ac9d7b990"
       ],
       "sourceRefs": [
@@ -992,68 +988,48 @@
         "CLI MCP API configuration reference",
         "public output contracts and compatibility"
       ],
-      "evidenceHash": "1df5893c3be231bde9f93988bf774ec0c85157eb8ebeed29bfecf2428dcc1000",
+      "evidenceHash": "700757b01948ad50d9b33f2971b07c7b039c5dc9eb9412792793478b1c3b53d6",
       "dependencySnapshot": {
         "documents": [
           {
-            "id": "document:4c8106ea0d3b12529fd4",
-            "path": "docs/EN/Output_Contracts.md",
-            "hash": "d899421445271be66968cf3da074e6b7ce280c19b111db15d5e29a99e7e82427"
+            "id": "document:fdc8dda4be1d34e0fa5d",
+            "path": "docs/EN/Architecture_and_Contracts.md",
+            "hash": "04458034d946a0f9fefc59affe301f832df39276a2407e65e0c162b408017c5e"
           },
           {
-            "id": "document:7d8640364f640c930cd9",
-            "path": "docs/EN/Public_Contracts.md",
-            "hash": "521ae59e78115ec42339343db5774ef9e6e379d43df4acdf4bfb50138db1c1a1"
+            "id": "document:0d230692cbc24e18d692",
+            "path": "docs/EN/CLI_and_Config_Reference.md",
+            "hash": "bc41e05fd3f384ede0fb4af45131d52a50a29d144ed6cb5c0f4e384bc2931f70"
           },
           {
-            "id": "document:6f9470c362ec8ecd31d4",
-            "path": "docs/ZH/Public_Contracts.md",
-            "hash": "75a08a7afa1f1ad6d93251cd8ef919b1a533f8191b9c150313fd4483688ae777"
-          },
-          {
-            "id": "document:58c1e7c0f7a50d9e9e17",
-            "path": "docs/EN/Architecture.md",
-            "hash": "213f6736d892506c68028844f87efa95cab7a25e93c3241ad8419c8bfe98ffb3"
-          },
-          {
-            "id": "document:8ef787cbcf51639c0cd8",
-            "path": "docs/EN/Public_Contracts_1.0.md",
-            "hash": "98e9b6313a80edbe4143c374c1015fe0742268174e814a7cea11bacab7b7e881"
+            "id": "document:f560cad3ea7fff838103",
+            "path": "docs/ZH/Architecture_and_Contracts.md",
+            "hash": "6f21a4dd722a1d116adc9a539ec32acbda219e9cb3a168ecae5680ff1a659315"
           },
           {
             "id": "document:5a6d2d240750c8cbd406",
             "path": "docs/EN/README.md",
-            "hash": "6ee9c11b9c79a3211d21d0414bbbbff0206e1d94b534def346ab8c724c3ff2be"
+            "hash": "2ddb1e5258f73227b52e75fbca8604173e8846a061c8f13bddc180e1ca65fa43"
           },
           {
-            "id": "document:65e845912ccc3a26fef0",
-            "path": "docs/EN/Release_Checklist.md",
-            "hash": "1ad1f22a2444eac7e508351d97121015d3ebf096b48cd44ba5b669d9953051a5"
+            "id": "document:efc7a8d776328bf7b902",
+            "path": "docs/EN/Evaluation_and_Release.md",
+            "hash": "edda311ced1acda6b2e98a736e8e68cedfff323cb9991638e0a759f5d0e1f74c"
           },
           {
-            "id": "document:0a1b3f02e98407b82644",
-            "path": "docs/EN/Structured_Query_and_Relationships.md",
-            "hash": "ad0266a6785a5ec85ab9d80e91e168152d586f8042cad3bfb21770b004ca2281"
+            "id": "document:0a0c688072e306cb535e",
+            "path": "docs/EN/Governance_and_Wiki.md",
+            "hash": "f192def33f9917338ef36e34646f3e93d00b013f512664c07b813d485358cb1f"
           },
           {
-            "id": "document:3b8753f801b69ad79a8f",
-            "path": "docs/ZH/Architecture.md",
-            "hash": "4e4997e840ae2bfa1957fa1f9280ea9376f51f692dc2b53abe2d4f03822af053"
-          },
-          {
-            "id": "document:63fb439259cb90867327",
-            "path": "docs/ZH/Output_Contracts.md",
-            "hash": "9f71bc4f7245de0115d0360ba8d978a10813c4b1bd7c8cbd1496ec758bdded41"
-          },
-          {
-            "id": "document:191a9050f50f5a821992",
-            "path": "docs/ZH/Public_Contracts_1.0.md",
-            "hash": "c18a5384c448e5e40dab9e881a5965db6e2b9676de91b273ffdba8125c654312"
+            "id": "document:3b6068cf4e085f0f23fe",
+            "path": "docs/ZH/CLI_and_Config_Reference.md",
+            "hash": "61f890be060c4e643f511b28440fa642dd50c191c1e8b993a80b58a0b760cced"
           },
           {
             "id": "document:6d45106c2e1ac9d7b990",
             "path": "docs/ZH/README.md",
-            "hash": "8c5f2b87b3a6771a093a6dac530c58ae63815256cf8370728210a0ab6f7ce1bc"
+            "hash": "17dac313c1e276798c7743e4fc08599773a6ae4c9273477b19631a05d7a13136"
           }
         ],
         "sourceRefs": [
@@ -1063,11 +1039,11 @@
           },
           {
             "path": "src/bin/mdgraph.ts",
-            "fingerprint": "70c52285d936a6c1af4a29ee02ea29095fc0df46294ae7fa9c62464b91da9ea7"
+            "fingerprint": "f4a822616795ff5d8e4b6133e34e899c7f7e466cbee7de15aeda2413731f2696"
           },
           {
             "path": "src/db/repositories.ts",
-            "fingerprint": "24663476d701f295d1c0e3e5128680ae8a50bc83ed8a2a9d6164e6dea36860b4"
+            "fingerprint": "744a306bd87a6c584a7094657c206a49b6b39adf49343e3976b163c48e2482d6"
           },
           {
             "path": "src/db/schema.sql",
@@ -1079,11 +1055,11 @@
           },
           {
             "path": "src/mcp/tools.ts",
-            "fingerprint": "20cd9e9e116fdfd2b2a999bafce899b6d8e2998e3517fe9afe79e619e6540530"
+            "fingerprint": "34ca4948f96709b1569fb8949131ccbfb8640b6eb45c70634f9bc8e76f568754"
           },
           {
             "path": "src/query/context-builder.ts",
-            "fingerprint": "165b37c4cfa243d1e9d3a6a11940334f169fba51c8c7ed6cbe36133328b7c0ca"
+            "fingerprint": "dc016de83e694f816a1ded2fb2e9fb1afae1b037508f83b56e61a7434fa503fe"
           },
           {
             "path": "src/query/knowledge-card.ts",
@@ -1099,7 +1075,7 @@
           },
           {
             "path": "src/query/structured-query.ts",
-            "fingerprint": "0f347c48c75a8fcbe310fb35047085fa79af03ab48a33422246c5c1b7f3e1d43"
+            "fingerprint": "04cce26116d26190e4dfc9ff865b9bf95d3c28b37997198b30eae1dc15dbb027"
           },
           {
             "path": "src/relationships/derive-related.ts",
@@ -1119,7 +1095,7 @@
           },
           {
             "path": "src/types.ts",
-            "fingerprint": "22c30bfa843fb9e875754e02c5f8ccfb02bc3ae26b1d3901060c28337be14be7"
+            "fingerprint": "ffdd22bf0e327687b9faf7593c3a4a4596fa25c369995b1a89b0bd88ba16768d"
           },
           {
             "path": "src/wiki/wiki-dependencies.ts",
@@ -1161,51 +1137,84 @@
       {
         "pageId": "architecture",
         "documentIds": [
-          "document:0319cf484f63a93e2cf1",
-          "document:f86376f234c2f0c5f825"
+          "document:8f67f633956bd089da71",
+          "document:74000154224547605c60"
         ],
-        "sourceRefs": []
+        "sourceRefs": [
+          "src/analysis/doctor.ts",
+          "src/export/graphjson.ts"
+        ]
       },
       {
         "pageId": "core-workflows",
         "documentIds": [
           "document:1e6a3007f6e167ecdcde",
+          "document:0a95af63116a89424b4b",
+          "document:0d230692cbc24e18d692",
+          "document:3b6068cf4e085f0f23fe",
           "document:e88086c0a06bbc616f07",
           "document:55f32a3f3e68c1c0326d",
-          "document:8ef787cbcf51639c0cd8",
-          "document:5a6d2d240750c8cbd406",
-          "document:191a9050f50f5a821992",
-          "document:6d45106c2e1ac9d7b990",
-          "document:8f67f633956bd089da71"
+          "document:69a08c1c5ece0db00859"
         ],
-        "sourceRefs": []
+        "sourceRefs": [
+          "src/analysis/doctor.ts",
+          "src/config/limits.ts",
+          "src/config/load-config.ts",
+          "src/export/graphjson.ts",
+          "src/extraction/graph-builder.ts",
+          "src/mcp/server.ts",
+          "src/parser/frontmatter.ts"
+        ]
+      },
+      {
+        "pageId": "development",
+        "documentIds": [],
+        "sourceRefs": [
+          "scripts/release.mjs",
+          "src/analysis/doctor.ts",
+          "src/benchmark/benchmark.ts",
+          "src/bin/mdgraph.ts",
+          "src/evaluation/retrieval-eval.ts",
+          "src/export/graphjson.ts",
+          "src/mcp/tools.ts"
+        ]
       },
       {
         "pageId": "operations",
         "documentIds": [
           "document:af133f14bf65e519260f",
-          "document:0a1b3f02e98407b82644",
-          "document:6e6f0cf7b1ed26b57bb3",
-          "document:925911c4612287bb8910",
-          "document:6d45106c2e1ac9d7b990"
+          "document:4c211ea478ebf43ad8c9",
+          "document:0a95af63116a89424b4b",
+          "document:6d45106c2e1ac9d7b990",
+          "document:8f67f633956bd089da71",
+          "document:74000154224547605c60"
         ],
         "sourceRefs": [
-          "src/db/repositories.ts",
+          "src/extraction/graph-builder.ts",
           "src/mcp/server.ts",
-          "src/query/structured-query-executor.ts",
-          "src/query/structured-query.ts",
-          "src/relationships/derive-related.ts"
+          "src/parser/document-identities.ts",
+          "src/parser/frontmatter.ts",
+          "src/parser/parse-cache.ts"
         ]
       },
       {
         "pageId": "reference",
         "documentIds": [
-          "document:0af6411942f24677ee24",
-          "document:e92601c8d33f2a6deec8"
+          "document:1e6a3007f6e167ecdcde",
+          "document:69a08c1c5ece0db00859",
+          "document:af133f14bf65e519260f",
+          "document:4c211ea478ebf43ad8c9",
+          "document:6e6f0cf7b1ed26b57bb3",
+          "document:65edd44eedbe7fd183e0"
         ],
         "sourceRefs": [
-          "src/query/search.ts",
-          "src/query/trace.ts"
+          "src/config/limits.ts",
+          "src/config/load-config.ts",
+          "src/export/graphjson.ts",
+          "src/extraction/entity-extractor.ts",
+          "src/extraction/graph-builder.ts",
+          "src/mcp/server.ts",
+          "src/parser/frontmatter.ts"
         ]
       }
     ]

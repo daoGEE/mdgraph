@@ -7,7 +7,7 @@ agent: "agent"
 
 Implement the requested MDGraph capability.
 
-First read `docs/EN/Architecture.md`, then inspect the relevant source files, tests, and README command surface to identify the smallest implementation slice that satisfies the request.
+First read `docs/EN/Architecture_and_Contracts.md`, then inspect the relevant source files, tests, and README command surface to identify the smallest implementation slice that satisfies the request.
 
 Follow these constraints:
 

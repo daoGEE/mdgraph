@@ -1,17 +1,16 @@
 ---
 wiki_id: operations
-evidence_hash: abb2c7257cbdc74a3d86172519dd95abb253ba0f7eb91a9f65d70b6316117564
+evidence_hash: cf044066628ba9bb1c9731df1d0d0751a392713047782e3b076d9f0b32dfeff2
 source_docs:
   - docs/ZH/Operations.md
   - docs/EN/Operations.md
   - agent-pack/prompts/status-doctor.md
-  - docs/EN/Release_Checklist.md
-  - docs/ZH/Release_Checklist.md
+  - docs/EN/Evaluation_and_Release.md
+  - docs/ZH/Evaluation_and_Release.md
   - agent-pack/README.md
   - CHANGELOG.md
-  - docs/EN/Evaluation_Questions.md
-  - docs/EN/Output_Contracts.md
-  - docs/EN/Public_Contracts.md
+  - docs/EN/Architecture_and_Contracts.md
+  - docs/EN/CLI_and_Config_Reference.md
   - docs/EN/README.md
   - docs/EN/Retrieval_and_Context.md
 source_refs:

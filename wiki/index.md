@@ -1,6 +1,6 @@
 ---
 wiki_id: project-overview
-evidence_hash: d41f05ca1d858f7601e3d3e1d3ede0476196b312806801ce16e6ed5006a3b5e8
+evidence_hash: 81be9b2ee3e8b57d7dbe13e28a0561e754ede8438fa4c5d77ca21fbfec2588c2
 source_docs:
   - README-ZH.md
   - README.md
@@ -14,6 +14,8 @@ source_docs:
   - agent-pack/mdgraph-agent-instructions.md
   - agent-pack/prompts/relationship-trace.md
   - agent-pack/prompts/status-doctor.md
+  - docs/EN/Quick_Start_and_Markdown_Guide.md
+  - docs/ZH/Quick_Start_and_Markdown_Guide.md
 source_refs:
   - server.json
 ---

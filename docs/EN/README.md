@@ -2,23 +2,40 @@
 
 [简体中文](../ZH/README.md)
 
-MDGraph documentation is organized by user task. Start with the repository [README](https://github.com/daoGEE/mdgraph#readme) for installation and a first query, then use the guide that matches what you are trying to do.
+MDGraph is a local-first Markdown document graph built for AI coding workflows. It parses project Markdown into documents, sections, entities, source references, and explainable graph relationships stored in local SQLite—helping coding agents gather focused evidence instead of stuffing an entire docs directory into a prompt.
 
-## Use MDGraph
+## How It Works
 
-- [Agent Integration](Agent_Integration.md) — connect MDGraph to an MCP host and give coding agents a reliable documentation workflow.
-- [Retrieval and Context](Retrieval_and_Context.md) — understand search channels, optional semantic providers, entity extraction, CJK handling, and context packing.
-- [Structured Query and Relationships](Structured_Query_and_Relationships.md) — run governance queries and explicitly derive non-authoritative related-document edges.
-- [Operations](Operations.md) — keep indexes fresh, interpret watcher health, use polling safely, and recover from provider or file-watcher failures.
-- [Knowledge Cards and Wiki Workflow](Knowledge_Cards_and_Wiki_Workflow.md) — plan and maintain an evidence-backed user Wiki without in-process prose generation.
+```mermaid
+flowchart LR
+    md["Project Markdown<br/>Front matter · Headings · Links · Code"] --> index["Deterministic Indexing<br/>Parse · Extract · Resolve"]
+    index --> db["Local SQLite Graph<br/>.mdgraph/graph.db + FTS5"]
+    db --> cli["CLI Workflows<br/>Query · Doctor · Diff · Wiki"]
+    db --> mcp["MCP Server (5 Tools)<br/>Coding Agent Integration"]
+```
 
-## Integrate and Maintain MDGraph
+- **Local-first and deterministic**: Core indexing and querying run locally without cloud APIs, LLMs, or external vector stores.
+- **Explainable provenance**: Every result preserves file paths, line ranges, selection reasons, or graph traversal paths so agents can cite or inspect the exact source.
 
-- [Architecture](Architecture.md) — implemented pipeline, module boundaries, data model, and tradeoffs.
-- [Output Contracts](Output_Contracts.md) — machine-readable CLI and MCP result shapes.
-- [Public Contracts](Public_Contracts.md) — compatibility labels and the current public boundary.
-- [1.0 Contract Freeze](Public_Contracts_1.0.md) — versioned inventory of the stable 1.0 baseline.
-- [Evaluation](Evaluation_Questions.md) — public evaluation commands, reference questions, and repository regression suites.
-- [Release Checklist](Release_Checklist.md) — maintainer checks for GitHub and npm releases.
+---
 
-Experimental commands are labeled in their guides and output contracts. Their presence does not change the deterministic default indexing pipeline, the stable `search` command, or the five-tool MCP surface.
+## Choose a Guide
+
+### Getting Started & Daily Use
+
+- [Quick Start and Markdown Guide](Quick_Start_and_Markdown_Guide.md) — Install, index, and run your first queries in 5 minutes, plus how to author front matter, headings, links, and code blocks for clean graph extraction.
+- [Agent Integration](Agent_Integration.md) — Connect the stdio MCP server to Claude Code, Cursor, Copilot Chat, Codex CLI, or generic MCP hosts, with recommended workflows and troubleshooting.
+- [CLI and Config Reference](CLI_and_Config_Reference.md) — Complete reference for all `1.3.0` CLI commands, flags, MCP tool schemas, and `.mdgraph/config.json` defaults and limits.
+
+### Retrieval, Governance & Operations
+
+- [Retrieval and Context](Retrieval_and_Context.md) — Hybrid search channels (FTS5 with CJK n-grams, exact entities, optional Ollama vectors), RRF fusion, context packing and MMR, node traversal, and Knowledge Cards.
+- [Governance and Wiki Workflow](Governance_and_Wiki.md) — Health checks with `doctor`, structured metadata `query`, opt-in `relationships derive`, and deterministic project Wiki planning and verification.
+- [Operations](Operations.md) — Incremental consistency, parse caching, watch mode and polling fallbacks, Ollama failure recovery, read-only MCP snapshots, and Node.js FTS5 requirements.
+
+### Architecture, Contracts & Maintenance
+
+- [Architecture and Public Contracts](Architecture_and_Contracts.md) — Pipeline module map, SQLite data model, JSON output contracts with real examples, and the `1.0` compatibility baseline.
+- [Evaluation and Release](Evaluation_and_Release.md) — Built-in `eval` sets, repository regression baselines, agent benchmarking, and the maintainer release checklist.
+
+> For installation overview and a live cross-document demo, start from the repository [README](../../README.md).

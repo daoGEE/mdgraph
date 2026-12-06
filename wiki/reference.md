@@ -1,18 +1,14 @@
 ---
 wiki_id: reference
-evidence_hash: 1df5893c3be231bde9f93988bf774ec0c85157eb8ebeed29bfecf2428dcc1000
+evidence_hash: 700757b01948ad50d9b33f2971b07c7b039c5dc9eb9412792793478b1c3b53d6
 source_docs:
-  - docs/EN/Output_Contracts.md
-  - docs/EN/Public_Contracts.md
-  - docs/ZH/Public_Contracts.md
-  - docs/EN/Architecture.md
-  - docs/EN/Public_Contracts_1.0.md
+  - docs/EN/Architecture_and_Contracts.md
+  - docs/EN/CLI_and_Config_Reference.md
+  - docs/ZH/Architecture_and_Contracts.md
   - docs/EN/README.md
-  - docs/EN/Release_Checklist.md
-  - docs/EN/Structured_Query_and_Relationships.md
-  - docs/ZH/Architecture.md
-  - docs/ZH/Output_Contracts.md
-  - docs/ZH/Public_Contracts_1.0.md
+  - docs/EN/Evaluation_and_Release.md
+  - docs/EN/Governance_and_Wiki.md
+  - docs/ZH/CLI_and_Config_Reference.md
   - docs/ZH/README.md
 source_refs:
   - src/analysis/doctor.ts

@@ -1,4 +1,7 @@
 ---
+title: Agent Integration
+type: guide
+status: active
 implements:
   - src/mcp/server.ts
   - src/mcp/tools.ts
@@ -6,54 +9,44 @@ source_refs:
   - src/query/context-builder.ts
 ---
 
-# MDGraph Agent Integration
+# Agent Integration
 
-This guide is the shared integration contract for coding agents. Host-specific setup should stay thin: start the same MCP server, expose the same five tools, and teach the agent when to query MDGraph before reading Markdown files directly.
+MDGraph exposes a compact, five-tool stdio MCP server for coding agents. Host setup stays minimal: every client launches the same MCP server and instructs the agent to consult MDGraph before manually reading across Markdown trees.
 
-For active documentation editing sessions, use `serve --mcp`; the same MCP process keeps the local graph fresh by default.
+## Core Usage Rules
 
-## Core Behavior
+Treat MDGraph as an **explicit documentation context layer**, not hidden memory and not a source-code AST index:
 
-Use MDGraph as an invited documentation context layer, not as hidden memory and not as a source-code graph.
+1. Check `mdgraph_status` when index availability or freshness is unclear.
+2. Use `mdgraph_context` first for cross-document questions (architecture, ADRs, runbooks, APIs, incidents, source references, or feature chains). Pass `knownFiles` when paths are already known, and `maxChars` when host token budgets are tight.
+3. Use `mdgraph_search` for fast keyword, entity, path, command, config key, API route, or error-code lookups.
+4. Use `mdgraph_node` for a known document, section anchor, entity, source path, or graph ID (pass `direction`, `depth`, and `limit` for multi-hop traversal).
+5. Use `mdgraph_trace` to explain how two known nodes connect across the graph.
+6. Fall back to raw file reads only when the index is unavailable, returned context is insufficient, exact neighboring prose is required, or the user explicitly asks for file-level inspection.
 
-1. Check `mdgraph_status` when you are not sure whether the workspace is indexed.
-2. Use `mdgraph_context` for cross-document questions about designs, ADRs, runbooks, API docs, source references, incidents, or feature chains. Pass MCP `knownFiles` when the task already names relevant project-relative docs or source paths, and `maxChars` when the agent has a tight context budget.
-3. Use `mdgraph_search` for quick keyword, entity, path, command, config key, API route, or error-code lookup.
-4. Use `mdgraph_node` when you already know a document path, section anchor, entity name, source path, or graph id.
-5. Use `mdgraph_trace` for relationship questions such as how a design depends on an ADR or how a source path connects to a runbook.
-6. Read raw files only when the index is unavailable, the returned context is insufficient, exact neighboring prose is required, or the user explicitly asks for file-level inspection.
+> **Freshness banners**: When the index is `stale` or `unknown`, query tools prepend `⚠️ MDGraph freshness warning` and include `freshness` in `structuredContent`. Treat this as a targeted prompt to refresh the index or read the modified files directly—not as an MCP server crash.
 
-When MDGraph detects a stale or unknown-freshness index, query tools may prepend a `⚠️ MDGraph freshness warning` banner and include additive `freshness` metadata in `structuredContent`. Treat that as a targeted warning about result freshness — refresh the index or read the named files directly — not as evidence that the MCP server itself is broken.
-
-For coding tasks, include the task text in the `mdgraph_context` query and pass any known file paths through `knownFiles`. This gives MDGraph enough signal to return a task-start documentation brief with relevant docs, source refs, risk notes, provenance, deterministic auto-mode metadata, and `suggestedNextQueries`.
-
-Document hints retrieve body sections within each named document, including an overview for long documents. Use `path#anchor` when a particular section is already known. Context auto mode sets `searchLimit` to twice the corresponding MCP search auto-mode result `limit` for the same query while keeping the requested character budget. Partial sections expose `truncated: true` and excerpt line ranges for a targeted follow-up read.
-
-## Shared Instruction Template
-
-```text
-Use MDGraph before reading multiple Markdown files manually.
-
-- Start with mdgraph_status if index availability is unclear.
-- Use mdgraph_context for cross-document design, ADR, runbook, API, incident, source-ref, or feature-chain questions. Include knownFiles and maxChars when the host supports MCP arguments.
-- Use mdgraph_search for quick keyword/entity/path lookup.
-- Use mdgraph_node for known document paths, section anchors, entities, source paths, or graph ids.
-- Use mdgraph_trace for relationship questions between two known documents, entities, or source references.
-- Prefer returned context when it includes enough content, reasons, provenance, source refs, and risk notes.
-- Fall back to normal file reads when MDGraph is inactive, stale for the task, too sparse, or when exact source text is required.
-
-Do not treat MDGraph as hidden memory, a source AST index, or an authority beyond the indexed Markdown corpus.
-```
+---
 
 ## MCP Configuration
 
-Install the public CLI package and use the same stdio command in MCP-capable clients:
+### 1. Install and initialize
+
+Install the CLI globally (or run `dist/bin/mdgraph.js` from a source checkout):
 
 ```bash
 npm install -g @daogee/mdgraph
 ```
 
-The same instructions, host examples, config example, and prompt templates are also shipped in [`agent-pack/`](../../agent-pack/).
+Initialize the target repository once before connecting an agent:
+
+```bash
+mdgraph init --path "/absolute/path/to/project" --docs "docs/**/*.md" "README.md"
+```
+
+### 2. Register the stdio MCP server
+
+Add this configuration to your MCP host (replace `/absolute/path/to/project` with your repository path):
 
 ```json
 {
@@ -72,72 +65,104 @@ The same instructions, host examples, config example, and prompt templates are a
 }
 ```
 
-Run these once for the target project before relying on the server:
+- If your host does not inherit your shell `PATH`, replace `"mdgraph"` with the absolute binary path from `which mdgraph` (macOS/Linux) or `where mdgraph` (Windows).
+- `serve --mcp` indexes on startup and watches Markdown changes by default to keep the graph current.
+
+#### Optional: two-process or read-only serving
+
+When supervising the watcher separately or serving a read-only workspace, split into two processes:
 
 ```bash
-mdgraph init --path /absolute/path/to/project --docs "docs/**/*.md"
+# Process 1: continuous indexing
+mdgraph watch --path "/absolute/path/to/project"
+
+# Process 2: read-only MCP queries (reads committed private snapshots)
+mdgraph serve --mcp --no-watch --path "/absolute/path/to/project"
 ```
 
-If the host does not inherit the shell `PATH`, replace `mdgraph` with the absolute executable path reported by `which mdgraph` (macOS/Linux) or `where mdgraph` (Windows). A source checkout and its built `dist/bin/mdgraph.js` remain valid for development.
+A read-only archive can also run `serve --mcp --no-watch` on its own. See [Operations](Operations.md#read-only-mcp-and-root-boundaries) for snapshot storage details.
 
-If you prefer separate supervision, `mdgraph serve --mcp --no-watch --path /absolute/path/to/project` and `mdgraph watch --path /absolute/path/to/project` remain valid as a two-process workflow. The server reads committed snapshots. A read-only archive can also be served on its own. See [Operations](Operations.md#incremental-consistency-and-watch-configuration) for temporary storage requirements and recovery steps for older indexes.
+### 3. Verify the five MCP tools
 
-## Host Notes
+Reload the server in your host and confirm these five tools appear (full parameter schemas in [CLI and Config Reference](CLI_and_Config_Reference.md#mcp-tools-and-arguments)):
 
-| Host | Setup shape | Fallback guidance |
+| MCP tool | CLI equivalent | Purpose |
 |---|---|---|
-| Claude Code | Add the MCP server to the project or user MCP config with `serve --mcp`, then add the shared instruction template to project instructions. | If `mdgraph_status` is inactive, continue with normal file tools unless the user asks to index. |
-| Cursor | Add the same stdio server in Cursor's MCP settings and keep the shared instruction in project rules. | Use MDGraph for Markdown context; use editor search/source reads for implementation details. |
-| Copilot Chat | Add the MCP server where MCP is available and keep the shared instruction in `.github/copilot-instructions.md` or equivalent workspace guidance. | If MCP tools are unavailable, use `mdgraph` CLI manually only when the user asks. |
-| Codex CLI | Add the stdio MCP server to the Codex MCP configuration and keep this guide in repo instructions. | Query MDGraph before broad documentation reads; fall back to shell/file tools when unindexed. |
-| Generic MCP client | Use the JSON block above. | Treat tool results as documentation context with explicit provenance, not as code execution evidence. |
+| `mdgraph_status` | `status` | Check index readiness, freshness, and integrated watcher health |
+| `mdgraph_context` | `context` | Primary task-start brief packed within a character budget |
+| `mdgraph_search` | `search` | Ranked keyword, entity, path, command, or error-code discovery |
+| `mdgraph_node` | `node` | Inspect node details, Knowledge Card, and optional multi-hop traversal |
+| `mdgraph_trace` | `trace` | Bounded relationship path between two nodes with provenance |
 
-## Suggested Workflows
+---
 
-Task-start documentation brief:
+## Shared Agent Instructions
 
-1. Start MCP with `serve --mcp` for default live documentation freshness
-2. `mdgraph_status`
-3. `mdgraph_context` with the task text, `knownFiles`, and `maxChars` when the host budget is tight
-4. `mdgraph_node` or raw file reads only for the exact documents that still need inspection
+Add these rules to your project instructions or agent rules (also packaged in [`agent-pack/mdgraph-agent-instructions.md`](../../agent-pack/mdgraph-agent-instructions.md)):
 
-Two-process alternative:
+```text
+Use MDGraph before reading multiple Markdown files manually.
 
-1. Start `serve --mcp --no-watch`
-2. Start `watch`
-3. `mdgraph_status`
-4. `mdgraph_context` with the task text, `knownFiles`, and `maxChars` when the host budget is tight
-5. `mdgraph_node` or raw file reads only for the exact documents that still need inspection
+- Start with mdgraph_status if index availability is unclear.
+- Use mdgraph_context for cross-document design, ADR, runbook, API, incident, source-ref, or feature-chain questions. Include knownFiles and maxChars when the host supports MCP arguments.
+- Use mdgraph_search for quick keyword/entity/path lookup.
+- Use mdgraph_node for known document paths, section anchors, entities, source paths, or graph ids.
+- Use mdgraph_trace for relationship questions between two known documents, entities, or source references.
+- Prefer returned context when it includes enough content, reasons, provenance, source refs, and risk notes.
+- Fall back to normal file reads when MDGraph is inactive, stale for the task, too sparse, or when exact source text is required.
 
-To discover affected documentation from one known source file, run `mdgraph node src/example.ts --direction in --depth 2` or call `mdgraph_node` with `{"query":"src/example.ts","direction":"in","depth":2}`. The first hop identifies manuals that cite the file. The second hop identifies guides that link to those manuals, including links to specific headings. Each step identifies the underlying relationship and its source.
+Do not treat MDGraph as hidden memory, a source AST index, or an authority beyond the indexed Markdown corpus.
+```
 
-Relationship question:
+---
 
-1. `mdgraph_search` for each side if names are fuzzy
-2. `mdgraph_trace` between the resolved nodes
-3. `mdgraph_context` for surrounding sections if the trace path needs explanation
+## Host Setup Notes
 
-Documentation health check:
+Each host runs the exact same stdio server; only config placement differs (see [`agent-pack/host-examples.md`](../../agent-pack/host-examples.md)):
 
-1. `mdgraph_status`
-2. CLI `mdgraph doctor --json` when the user asks for docs health or CI gating
-3. Raw file edits only after the doctor output names affected documents
+| Host | Config & instruction placement | Fallback guidance |
+|---|---|---|
+| **Claude Code** | Project/user MCP config + `CLAUDE.md` | If `mdgraph_status` is inactive, use normal file tools unless asked to index |
+| **Cursor** | Cursor MCP settings + project Rules | Use MDGraph for docs context; inspect implementation via editor search/source reads |
+| **Copilot Chat** | Host MCP settings + `.github/copilot-instructions.md` | If MCP is unavailable, run `mdgraph` CLI only when requested by the user |
+| **Codex CLI** | Codex MCP config + `AGENTS.md` | Query MDGraph before broad doc reads; fall back to shell/file tools if unindexed |
+| **Generic MCP client** | Standard `mcpServers` JSON + instruction block above | Treat results as provenance-backed documentation evidence, not code execution proof |
 
-Project Wiki authoring:
+---
 
-1. Run CLI `mdgraph wiki plan --out <plan-file>` once for the current graph.
-2. Run `mdgraph wiki status <wiki-dir> --plan <plan-file> --json` and select only missing or needs-update pages.
-3. Fetch one `mdgraph wiki brief <page-id> --plan <plan-file> --json`, then read its document and source-ref evidence before writing.
-4. Preserve user prose and maintenance front matter, then run `mdgraph wiki verify`.
-5. Review orphaned pages manually; the workflow never deletes them.
+## Recommended Workflows
 
-Hosts that support reusable skills can use [`agent-pack/skills/wiki-authoring`](../../agent-pack/skills/wiki-authoring/SKILL.md); other hosts can use the matching prompt template.
+### 1. Task-start documentation brief
 
-## Current Limits
+1. Run MCP with default `serve --mcp` for live freshness.
+2. Call `mdgraph_status` if availability is uncertain.
+3. Call `mdgraph_context` with the task description, any `knownFiles` (paths, `path#anchor`, or source files), optional `preferType` (e.g. `"runbook"`), and `maxChars` if the budget is tight.
+4. For partial items (`truncated: true`), follow `lines` or `anchor` for a targeted raw read.
 
-- MDGraph indexes Markdown documents, not source ASTs or arbitrary files.
-- The MCP surface intentionally stays at five tools: search, context, node, trace, and status.
-- Agent auto mode is deterministic and narrow: MCP search/context choose default limit, depth, and character budget from query shape, index size, `knownFiles`, and `maxChars`. Token-specific host budgets should still be handled by the agent or client.
-- `mdgraph_status` performs a lightweight Markdown path and mtime freshness check. Use `mdgraph doctor --json` for full stale-index hashing and documentation health conclusions.
-- If a host reports an MCP/runtime failure before a tool result is returned, retry `mdgraph_status` once to distinguish a host-side tool-bridge issue from an MDGraph project issue. For server-side diagnosis, launch with `MDGRAPH_MCP_DEBUG=1` and inspect stderr for initialize / transport / tools-call boundaries.
-- Use `mdgraph report --benchmark <file>` for structured with/without-MDGraph run-record deltas; keep full transcripts and private evaluation corpora outside the public repository.
+### 2. Impact discovery from a source file
+
+Before changing a source file, find every manual or guide tied to it:
+
+- MCP: `mdgraph_node` with `{"query": "src/example.ts", "direction": "in", "depth": 2}`
+- CLI: `mdgraph node "src/example.ts" --direction in --depth 2`
+
+Hop 1 reveals manuals referencing the file; hop 2 reveals guides linking to those manuals or specific sections, preserving edge kinds and provenance at every hop.
+
+### 3. Relationship tracing
+
+1. Locate ambiguous endpoints with `mdgraph_search`.
+2. Run `mdgraph_trace` between the resolved nodes.
+3. Call `mdgraph_context` if you need surrounding prose for any step on the path.
+
+### 4. Documentation health & Wiki maintenance
+
+`doctor` and `wiki` workflows run via the CLI so the MCP surface remains strictly five retrieval tools. See [Governance and Wiki Workflow](Governance_and_Wiki.md).
+
+---
+
+## Troubleshooting & Current Limits
+
+- **Diagnosing MCP bridge vs. server errors**: If a host fails before returning a tool result, retry `mdgraph_status` once. To inspect server-side JSON-RPC boundaries, launch with `MDGRAPH_MCP_DEBUG=1` and check `stderr` for `initialize`, transport, and `tools/call` traces.
+- **Root scoping**: The server binds to the realpath of `--path`; `initialize` roots and per-call `projectPath` values must stay inside that bound root. Symlinks pointing outside do not grant cross-project access.
+- **Lightweight freshness vs. deep checks**: `mdgraph_status` runs a lightweight path/mtime check. Run `mdgraph doctor --json` for full content-hash audits, dead links, stale `source_refs`, and lifecycle warnings.
+- **Deterministic auto mode**: When `limit` or `maxChars` is omitted, `mdgraph_search` and `mdgraph_context` pick bounded defaults based on query length, index size, and `knownFiles`; host-level token budgets remain the client's responsibility.

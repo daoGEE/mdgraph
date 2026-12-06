@@ -50,7 +50,7 @@ Also verify manually:
 This release-owned example is safe to reuse in launch posts. It was rerun after publishing `1.0.0`:
 
 ```bash
-mdgraph trace "docs/EN/Architecture.md" "src/query/context-builder.ts" --json
+mdgraph trace "docs/EN/Architecture_and_Contracts.md" "src/query/context-builder.ts" --json
 ```
 
 ```json

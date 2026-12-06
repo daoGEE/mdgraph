@@ -6,6 +6,9 @@ defines:
   - MDGraphOperations
 source_refs:
   - src/indexer.ts
+  - src/parser/parse-cache.ts
+  - src/parser/document-identities.ts
+  - src/scanner/gitignore.ts
   - src/watcher/file-watcher.ts
   - src/watcher/watch-health.ts
   - src/semantic/status.ts
@@ -13,111 +16,108 @@ source_refs:
 
 # Operations
 
-This guide covers index freshness, watch coverage, semantic-provider recovery, and local artifact safety for long-running MDGraph use.
+Operational runbook for index freshness, incremental consistency, parse caching, file watching, Ollama recovery, read-only MCP serving, and Node.js runtime requirements.
+
+---
 
 ## Index and Freshness Checks
 
-Use explicit status checks before relying on an unfamiliar or long-running project index:
+Verify state before relying on an unfamiliar or long-running project index:
 
 ```bash
-mdgraph status --freshness --path /path/to/project
-mdgraph status --storage --path /path/to/project
-mdgraph doctor --path /path/to/project
+mdgraph status --freshness --path "/path/to/project"
+mdgraph status --storage --path "/path/to/project"
+mdgraph doctor --path "/path/to/project"
 ```
 
-`status --freshness` compares current Markdown files with indexed paths and hashes. A `stale` result means query results may reflect older graph state; run `mdgraph index`. Doctor health predicates and derived-relationship generation require a fresh index and refuse mixed-time conclusions.
+- `stale` means disk Markdown files have been added, modified, or deleted since the last index—run `mdgraph index`.
+- `doctor` health predicates and `relationships derive` require a `fresh` index and refuse mixed-time conclusions.
 
-Incremental indexing updates changed and deleted documents, their FTS records, vectors, and connected derived edges. Use `index --full` when the embedding profile changes, when storage needs rebuild/compaction, or when a clean reconstruction is operationally preferable.
+---
 
-## Watch Modes
+## Incremental Consistency and Parse Caching
 
-Standalone watch mode and integrated MCP serving keep the index current:
+### 1. Incremental sync vs. automatic rebuilds
+
+- **Hash-based incremental sync**: `mdgraph index` hashes current file bytes and updates only changed or removed documents, their FTS entries, vectors, and affected edges.
+- **Project-wide link reconciliation**: Incremental runs still reconcile links and alias ambiguity against all parsed documents, so adding or removing one file updates references across untouched files.
+- **Extraction config tracking**: SQLite metadata stores extraction settings and a commit generation. Changing `docs`, `index`, or `entities` triggers a graph rebuild (preserving unaffected derived `RELATED_TO` edges if vector config is unchanged), whereas query-only changes (`search.*`) do not rebuild.
+- **Explicit full rebuild**: Run `mdgraph index --full` after changing embedding model/dimensions, to wipe all derived `RELATED_TO` edges, or to `VACUUM` deleted SQLite pages.
+
+### 2. Local parse cache & concurrency
+
+- **Bounded parse cache**: Incremental runs reuse parsed AST/link records from `.mdgraph/parse-cache` (capped at `8 MiB`) on exact path, byte-hash, and parser-revision matches, then re-resolve links across the project. `index --full` reparses from source.
+- **Concurrent commit retry**: If another process commits while an index is running (generation mismatch), MDGraph rescans once; repeated contention returns an explicit retryable error.
+- **Isolated parse failures**: If one Markdown file fails to parse, MDGraph skips it while retaining its prior graph records. Once repaired—even if restored to its previous bytes—the next scan reconciles its links cleanly.
+
+### 3. Duplicate document IDs & `.gitignore` rules
+
+- **Duplicate front-matter `id`**: Conflicting files are all retained with distinct path-derived graph IDs; `doctor` reports conflicting files and ambiguous links. Disambiguate references by writing exact relative paths with extensions.
+- **Ordered `.gitignore` stack**: With `index.followGitignore: true`, scanning and watching apply `.gitignore` files from the Git repo root (or project root outside Git) down to each document's directory for both tracked and untracked Markdown. To re-include a file via `!pattern`, ensure its parent directory is not excluded wholesale first.
+
+---
+
+## Watch Mode and Health States
+
+Both standalone `watch` and default `serve --mcp` keep the index current automatically:
 
 ```bash
-mdgraph watch --path /path/to/project
-mdgraph serve --mcp --path /path/to/project
+mdgraph watch --path "/path/to/project"
+mdgraph serve --mcp --path "/path/to/project"
 ```
 
-Native Markdown change events are compared with the last successfully indexed file-content hash. Unchanged content does not trigger another index callback; real edits, additions, removals, and configuration changes retain their update flow. Events arriving during indexing are checked after that attempt finishes.
-
-The watcher exposes an in-process health snapshot through `WatchHandle.getHealth()`. Integrated MCP serving adds it to `mdgraph_status.structuredContent.watchHealth`.
+- **Hash deduplication & live config reload**: Native events whose byte hash matches the last successful index do not trigger reindexing. Editing `.mdgraph/config.json` (including `parseMdx`) or `.gitignore` starts a replacement watcher before closing the old one; invalid config keeps the old watcher running in `degraded` health until fixed.
+- **In-process health snapshot**: Integrated MCP exposes health via `mdgraph_status` (`structuredContent.watchHealth`), lasting for the watcher process lifetime:
 
 | State | Meaning | Operator action |
 |---|---|---|
-| `starting` | Watch registration or initial setup is in progress. | Wait for healthy state or startup failure. |
-| `healthy` | Registration is active and the latest index attempt succeeded. | No action. |
-| `degraded` | Indexing failed, or native watch coverage is no longer reliable. | Inspect the last error; reindex or restart after fixing the cause. |
-| `failed` | Startup could not establish reliable watch coverage. | Fix the reported error before relying on watch mode. |
+| `starting` | Watch registration or initial indexing in progress | Wait for `healthy` or inspect startup failure |
+| `healthy` | Active registration and latest index succeeded | None |
+| `degraded` | Indexing failed, or native watch coverage became unreliable (`coverageReliable: false`) | Inspect `lastError`; indexing failures recover on next success, whereas OS watch errors require restarting the process |
+| `failed` | Startup could not establish reliable watch coverage | Fix reported permissions/limits before relying on watch mode |
 
-The snapshot includes last successful index time, last error, failure phase and normalized code, consecutive indexing failures, coverage reliability, polling state, and closure state. It lasts for the watcher process; restart creates a new health lifecycle.
+> **Runtime OS watch errors**: Startup registration errors are fatal. Runtime errors like `ENOSPC` or `EMFILE` set `coverageReliable: false`; even if a subsequent manual or triggered index succeeds, missed native events cannot be proved recovered, so health remains `degraded` until restart.
 
-Startup registration errors are fatal. A later successful index can recover an indexing failure. Runtime watch errors such as `ENOSPC` or `EMFILE` set `coverageReliable: false`; a successful manual or triggered index does not prove missed native events are recovered, so health remains degraded until restart.
+### Polling fallback
 
-## Polling Fallback
-
-Native filesystem events are the default. If operating-system watch limits cannot be raised or native events are unreliable, explicitly enable polling:
+When OS watch limits cannot be raised or native events are unreliable on virtual/network filesystems, opt into polling explicitly (never auto-enabled due to higher I/O and CPU cost):
 
 ```bash
-mdgraph watch --poll --path /path/to/project
-mdgraph serve --mcp --watch-poll --path /path/to/project
+mdgraph watch --poll --path "/path/to/project"
+mdgraph serve --mcp --watch-poll --path "/path/to/project"
 ```
 
-Polling is never activated automatically because it can increase I/O and CPU use. Prefer fixing the operating-system resource limit for large, long-running repositories when possible; use polling when that is not under your control.
+---
 
-## Semantic Provider Recovery
+## Semantic Provider Recovery (Ollama)
 
-Check provider and vector state with:
+Inspect provider state and vector coverage with:
 
 ```bash
-mdgraph semantic status --path /path/to/project
+mdgraph semantic status --path "/path/to/project"
 ```
 
 | Condition | Query behavior | Recovery |
 |---|---|---|
-| Provider unavailable, timeout, or invalid response | Search/context fall back to FTS5/entity/graph and report `semanticDiagnostic`. | Restore the service/model, then retry; the lexical result remains usable. |
-| Provider/model/dimensions changed | Status reports that reindexing is needed. | Run `mdgraph index --full --semantic`. |
-| Semantic indexing fails | The existing graph remains intact because embedding completes before mutation. | Fix the provider and rerun indexing. |
-| Vector coverage is incomplete | Semantic queries degrade; relationship derivation refuses mutation. | Rebuild a complete semantic index. |
+| Unavailable, timeout, or invalid response | `search` / `context` fall back to FTS5/entity/graph with `semanticDiagnostic` | Restore Ollama/model and retry (`embedding.timeoutMs` covers headers + full body) |
+| Provider, model, or dimensions changed | Status reports `needs_reindex` | Run `mdgraph index --full --semantic --path "/path/to/project"` |
+| Semantic indexing failed | Prior graph stays intact (embedding completes before DB mutation) | Fix provider and rerun indexing |
+| Incomplete vector coverage | Semantic queries degrade; `relationships derive` refuses writes | Rebuild a complete semantic index |
 
-`local-hash` does not require an external service, but it is only a lexical feature hash. It cannot satisfy semantic-model gates for derived relationships.
+---
 
-## Derived Relationship Refresh
+## Read-Only MCP and Root Boundaries
 
-Derived `RELATED_TO` edges are disposable, non-authoritative state. Changes to a document remove touching derived edges; a full rebuild removes all of them. After a successful full semantic index, run a dry derivation and then explicitly refresh the layer if desired. See [Structured Query and Relationships](Structured_Query_and_Relationships.md#derived-related-document-relationships).
+- **Served root enforcement**: `serve --mcp` resolves the realpath of `--path` and enforces that `initialize` roots and tool `projectPath` arguments stay inside it. Symlinks pointing outside the root do not grant cross-project access; launch a separate MCP server for another repository.
+- **Read-only snapshot serving (`serve --mcp --no-watch`)**: Opens existing indexes read-only (usable with a separate `watch` process or read-only mounts). Each tool call reads a fresh private copy of the database and committed WAL in the OS temp directory (cloned on write where supported) and cleans up afterward.
+- **Migrating older indexes**: Compatible old indexes remain readable. If a query hits a missing table/column in an older `graph.db`, copy the Markdown files and `.mdgraph/config.json` to a writable directory without the old database, run `mdgraph index`, and serve from there.
 
-## Local and Release Artifacts
+---
 
-- Keep `.mdgraph/graph.db`, bundles, reports containing local paths, and private evaluation corpora out of source control and release archives.
-- Keep `.mdgraph/config.json` trackable when it contains no credentials; endpoint URLs with embedded credentials are rejected.
-- Use GraphJSON for the documented structural exchange format instead of depending on SQLite internals.
-- Before publishing MDGraph itself, run the [Release Checklist](Release_Checklist.md), inspect `npm pack --dry-run --json`, and verify the packed package rather than assuming repository contents equal npm contents.
+## Node.js Requirements & Artifact Safety
 
-## Served roots and embedding deadlines
-
-MCP checks the real filesystem targets of project roots, configuration, and SQLite storage. Links within the served root remain usable, including starting the server through a linked root. To access an external project, start a separate server with `--path` pointing to that project. A link inside the served root does not grant access to an external target.
-
-`embedding.timeoutMs` covers response headers and the complete response body, including error responses. A timeout degrades search/context to lexical and graph retrieval; an indexing failure preserves the previous graph. Retry after the local service recovers.
-
-## Incremental consistency and watch configuration
-
-Indexing records extraction settings and a generation in SQLite metadata. Changes to extraction settings rebuild the affected graph; query-only settings do not. Incremental updates reconcile deterministic relationships against all parsed documents so alias ambiguity changes are reflected even in untouched documents. Unchanged chunk vectors are reused for matching provider/model/dimensions and content. An explicit full rebuild clears derived relationships; automatic extraction rebuilds preserve unaffected derived relationships when their vector profile is unchanged.
-
-Concurrent index commits detect a changed generation and rescan once; repeated contention reports an error and can be retried. Parser failures retain the previous document and its graph, report skipped files, and leave incomplete extraction rebuilds pending. Fix the reported Markdown and rerun indexing before relying on that content.
-
-Incremental indexing reads and hashes the current bytes of each Markdown file. A bounded local cache in `.mdgraph/parse-cache` reuses parsed headings, links, and other syntax records for an exact path and content match. Graph relationships are resolved again across the project. The cache can occupy up to 8 MiB. A full index reparses source files. When the cache is missing or unusable, indexing parses the source normally and saves reusable entries where possible.
-
-Each file with a duplicate front matter `id` stays indexed, with its own sections and a graph ID derived from its exact path. A conflict appearing or clearing can change these graph IDs. Use a filename with its extension and exact capitalization to select a document. `doctor` lists conflicting files and ambiguous references. Indexing creates the relationship once the reference has a unique target.
-
-With `index.followGitignore` enabled, scanning and watching apply ordered `.gitignore` rules from the repository root through the document's directory. In projects outside Git, the stack begins at the project root. For example, `drafts/*` followed by `!drafts/keep.md` includes the exception. A rule that excludes `drafts/` itself requires reopening the directory before a child can be included. Rules apply to tracked and untracked Markdown alike. MDGraph's include patterns and built-in or configured exclusions still apply.
-
-Watch reloads configuration and `.gitignore` rules, including the MDX switch. The replacement watcher becomes ready before the old one closes. Invalid configuration retains the old watch and reports degraded health; correcting the configuration triggers recovery.
-
-`serve --mcp --no-watch` opens the existing index for reading. Each MCP tool request reads a fresh private snapshot of the database and its committed WAL, so the source directory can be read-only and a separate `mdgraph watch` process can maintain a live index. The snapshot uses the system temporary directory for the duration of the query. The filesystem can clone the database on write when available, otherwise the snapshot requires space for a copy. A compatible old index can be queried directly. If a query needs a missing table or column, copy the Markdown and project configuration to a writable directory without the old `graph.db`, run `mdgraph index --path <copy>`, then point the MCP server at that copy.
-
-The first index after the heading-anchor update rebuilds the graph so each section has a unique ID. During incremental indexing, an open reader can keep its previous SQLite snapshot while new readers see the commit. If parsing temporarily fails, the next successful scan reconciles links even when the repaired file matches its last indexed content.
-
-## Node.js build requirements
-
-The runtime must provide `node:sqlite` with FTS5; a version number of 22.5.0 alone is insufficient. Node 22.23.2 and 26.5.0 pass the full local test suite. Tested stock 22.5.0 and 22.13.0 builds lack FTS5; adding the experimental SQLite flag alone does not supply it. MDGraph checks the actual capability before applying its persistent schema and reports `sqlite_fts5_unavailable` with upgrade guidance. A build that supplies FTS5 through an extension remains usable.
-
-The early-runtime CI job exercises SQLite compatibility and missing-capability recovery; it is not a full-product support claim for stock Node 22.5.0. Windows validation is covered by CI and must be checked on the corresponding commit before a cross-platform release claim.
+- **FTS5 requirement**: A `>= 22.5.0` version number alone is not enough—`node:sqlite` must include FTS5. Stock Node `22.5.0` and `22.13.0` builds may lack it, whereas `22.23.2` and `26.5.0` pass the full suite. MDGraph checks capability before writing schema and emits `sqlite_fts5_unavailable` if missing.
+- **Repository hygiene**:
+  - Keep `.mdgraph/graph.db`, `.mdgraph/parse-cache/`, `.mdgraph/bundles/private/`, and reports with local paths out of version control.
+  - Keep `.mdgraph/config.json` tracked (URLs with embedded credentials in `embedding.endpoint` are rejected).
+  - External integrations should consume `export graphjson`, not rely on SQLite internal tables or `rowid` values.

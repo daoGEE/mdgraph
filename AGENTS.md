@@ -3,8 +3,8 @@
 ## Project Boundaries
 
 - MDGraph is a local-first Markdown document graph tailored for AI coding workflows—not a general-purpose RAG system, cloud embedding service, Neo4j deployment, or full personal knowledge base.
-- The current architecture is defined by [Architecture.md](./docs/EN/Architecture.md); actual behavior follows the public commands in `src/`, `__tests__/`, and the README.
-- Keep the core pipeline clean: scanner -> parser -> extraction/resolution -> SQLite storage -> query -> CLI/MCP. Module responsibilities overview is in [Architecture.md](./docs/EN/Architecture.md).
+- The current architecture is defined by [Architecture_and_Contracts.md](./docs/EN/Architecture_and_Contracts.md); actual behavior follows the public commands in `src/`, `__tests__/`, and the README.
+- Keep the core pipeline clean: scanner -> parser -> extraction/resolution -> SQLite storage -> query -> CLI/MCP. Module responsibilities overview is in [Architecture_and_Contracts.md](./docs/EN/Architecture_and_Contracts.md).
 - Deterministic parsing and interpretable graph relationships come first. Do not make LLMs, cloud services, or high-quality vector models prerequisites for the core indexing/querying.
 
 ## Development Commands
@@ -38,4 +38,4 @@ Node.js requires `>=22.5.0`. This project uses `node:sqlite`; current Node versi
 - For new features or fixes, prioritize adding focused tests located in `__tests__/**/*.test.ts`, run by Vitest.
 - Focus coverage on deterministic indexing, front matter, Markdown/WikiLink, entity roles, source_refs / IMPLEMENTS, incremental updates, MCP tools, and context budgets.
 - For regressions or public behavior changes, at minimum run `npm run typecheck` and relevant `npm test -- <file>`; for larger changes run `npm test` and `npm run build`.
-- Evaluation questions oriented toward agent effectiveness are in [Evaluation_Questions.md](./docs/EN/Evaluation_Questions.md).
+- Evaluation questions oriented toward agent effectiveness are in [Evaluation_and_Release.md](./docs/EN/Evaluation_and_Release.md).
