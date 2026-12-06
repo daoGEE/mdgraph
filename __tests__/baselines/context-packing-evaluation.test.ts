@@ -3,7 +3,7 @@ import {
   CONTEXT_PACKING_EVALUATION_VERSION,
   CONTEXT_PACKING_GATES,
   runContextPackingEvaluation
-} from "../src/evaluation/context-packing-evaluation.js";
+} from "../../src/evaluation/context-packing-evaluation.js";
 
 describe("context packing evaluation", () => {
   it("reduces redundant context without sacrificing expected document recall", async () => {

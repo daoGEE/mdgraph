@@ -21,6 +21,7 @@ try {
       break;
     case "smoke":
       runCommandChain([
+        ["npm run build", "npm", ["run", "build"]],
         ["npm run smoke:cli", "npm", ["run", "smoke:cli"]],
         ["npm run smoke:eval", "npm", ["run", "smoke:eval"]],
         ["npm run smoke:pack", "npm", ["run", "smoke:pack"]]
@@ -50,11 +51,8 @@ function createTask(args) {
   const taskName = path.basename(taskDir);
 
   fs.mkdirSync(taskDir, { recursive: true });
-  writeTaskFile(taskDir, "prd.md", prdTemplate(title, date, taskName));
-  writeTaskFile(taskDir, "design.md", `# Design: ${title}\n\n## 方法\n\nTBD.\n\n## 风险\n\nTBD.\n`);
-  writeTaskFile(taskDir, "plan.md", `# Plan: ${title}\n\n1. TBD.\n`);
-  writeTaskFile(taskDir, "check.md", `# Check: ${title}\n\n## Required Verification\n\n- [ ] TBD.\n\n## Results\n\nPending.\n`);
-  writeTaskFile(taskDir, "notes.md", `# Notes: ${title}\n\n## Decisions\n\n- TBD.\n`);
+  writeTaskFile(taskDir, "plan.md", planTemplate(title, date, taskName));
+  writeTaskFile(taskDir, "notes.md", `# Notes: ${title}\n\n## Decisions & Verification\n\n- TBD.\n`);
 
   console.log(path.relative(repoRoot, taskDir).replaceAll(path.sep, "/"));
 }
@@ -62,6 +60,7 @@ function createTask(args) {
 function runTaskCheck(args) {
   const taskDir = parseTaskDir(args);
   const results = runCommandChain([
+    ["npm run task:public-check", "npm", ["run", "task:public-check"]],
     ["npm run typecheck", "npm", ["run", "typecheck"]],
     ["npm test", "npm", ["test"]]
   ]);
@@ -72,16 +71,21 @@ function runTaskCheck(args) {
 }
 
 function runPublicCheck() {
-  const result = runCapture("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "docs/tasks"]);
-  const artifacts = result.stdout.split("\0").filter((filePath) => filePath && !allowedPublicTaskFiles.has(filePath));
-  if (artifacts.length > 0) {
+  const taskFiles = runCapture("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "docs/tasks"])
+    .stdout.split("\0")
+    .filter((filePath) => filePath && !allowedPublicTaskFiles.has(filePath));
+  const localArtifacts = runCapture("git", ["ls-files", "-z", "--cached", "--", ".mdgraph/graph.db", ".mdgraph/parse-cache", ".mdgraph/bundles"])
+    .stdout.split("\0")
+    .filter(Boolean);
+  const violations = [...taskFiles, ...localArtifacts];
+  if (violations.length > 0) {
     throw new Error([
-      "docs/tasks contains public task artifacts.",
-      ...artifacts.map((filePath) => `- ${filePath}`),
-      "Keep task directories ignored, or extract durable decisions into public docs."
+      "Repository contains local-only artifacts in public Git scope:",
+      ...violations.map((filePath) => `- ${filePath}`),
+      "Keep task directories and local .mdgraph runtime artifacts untracked."
     ].join("\n"));
   }
-  console.log("docs/tasks public check passed");
+  console.log("public artifact check passed");
 }
 
 function runCommandChain(commands) {
@@ -137,21 +141,22 @@ function parseTaskDir(args) {
   if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error("--task must point inside docs/tasks");
   }
-  const checkFile = path.join(taskDir, "check.md");
-  if (!fs.existsSync(checkFile)) {
-    throw new Error(`${path.relative(repoRoot, checkFile)} does not exist`);
+  const targetFile = fs.existsSync(path.join(taskDir, "check.md"))
+    ? path.join(taskDir, "check.md")
+    : path.join(taskDir, "notes.md");
+  if (!fs.existsSync(targetFile)) {
+    throw new Error(`${path.relative(repoRoot, targetFile)} does not exist`);
   }
-  return taskDir;
+  return targetFile;
 }
 
-function appendCheckResults(taskDir, results) {
-  const checkFile = path.join(taskDir, "check.md");
+function appendCheckResults(targetFile, results) {
   const timestamp = new Date().toISOString();
   const rows = results.map((result) => {
     const status = result.exitCode === 0 ? "passed" : `failed (${result.exitCode})`;
     return `| \`${result.command}\` | ${status} | exit code ${result.exitCode} |`;
   }).join("\n");
-  fs.appendFileSync(checkFile, [
+  fs.appendFileSync(targetFile, [
     "",
     `## Recorded Results - ${timestamp}`,
     "",
@@ -166,36 +171,25 @@ function writeTaskFile(taskDir, fileName, content) {
   fs.writeFileSync(path.join(taskDir, fileName), content, "utf8");
 }
 
-function prdTemplate(title, date, taskName) {
+function planTemplate(title, date, taskName) {
   return [
     `# ${title}`,
     "",
     "Status: draft",
     `Created: ${date}`,
     `Task: ${taskName}`,
-    "Risk: TBD",
-    "Owner: agent",
-    "Reviewer: maintainer",
     "",
-    "## 问题",
-    "",
-    "TBD.",
-    "",
-    "## 目标",
+    "## 目标与边界",
     "",
     "- TBD.",
     "",
-    "## 非目标",
+    "## 实施步骤",
     "",
-    "- TBD.",
+    "1. TBD.",
     "",
     "## 验收标准",
     "",
     "- [ ] TBD.",
-    "",
-    "## 参考",
-    "",
-    "- TBD.",
     ""
   ].join("\n");
 }

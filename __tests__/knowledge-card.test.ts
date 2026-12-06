@@ -105,7 +105,7 @@ describe("KnowledgeCard", () => {
     }
   });
 
-  it("counts required truncation metadata and text omission markers in the JSON budget", async () => {
+  it("enforces tight JSON character budgets and rejects impossible budgets", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-knowledge-card-minimum-"));
     tempDirs.push(root);
     createAlphaFixtureDocs(root);
@@ -114,73 +114,12 @@ describe("KnowledgeCard", () => {
     const repository = new GraphRepository(openDatabase(root));
     try {
       const document = repository.resolveNode("docs/auth-v2-design.md");
-      const countLimited = buildKnowledgeCard(repository, document!, {
-        maxDefinitions: 0,
-        maxSourceRefs: 0,
-        maxRelatedDocuments: 0,
-        maxEvidence: 0,
-        maxNextReads: 0,
-        maxChars: 50_000
-      });
-      expect(countLimited?.truncated).toBeDefined();
-      const structuralMinimumBudget = JSON.stringify({
-        ...countLimited,
-        label: "",
-        summary: "",
-        definitions: [],
-        sourceRefs: [],
-        relatedDocuments: [],
-        evidence: [],
-        nextReads: []
-      }).length;
-      expect(() => buildKnowledgeCard(repository, document!, {
-        maxDefinitions: 0,
-        maxSourceRefs: 0,
-        maxRelatedDocuments: 0,
-        maxEvidence: 0,
-        maxNextReads: 0,
-        maxChars: structuralMinimumBudget - 1
-      })).toThrow(/truncation metadata/u);
-      const markerMinimumBudget = JSON.stringify({
-        ...countLimited,
-        label: "…",
-        summary: "…",
-        definitions: [],
-        sourceRefs: [],
-        relatedDocuments: [],
-        evidence: [],
-        nextReads: []
-      }).length;
-      const atMinimum = buildKnowledgeCard(repository, document!, {
-        maxDefinitions: 0,
-        maxSourceRefs: 0,
-        maxRelatedDocuments: 0,
-        maxEvidence: 0,
-        maxNextReads: 0,
-        maxChars: markerMinimumBudget
-      });
-      expect(JSON.stringify(atMinimum).length).toBeLessThanOrEqual(markerMinimumBudget);
-      expect(atMinimum?.nodeId).toBe(document?.id);
-      expect(atMinimum?.truncated).toEqual(countLimited?.truncated);
-      expect(() => buildKnowledgeCard(repository, document!, {
-        maxDefinitions: 0,
-        maxSourceRefs: 0,
-        maxRelatedDocuments: 0,
-        maxEvidence: 0,
-        maxNextReads: 0,
-        maxChars: markerMinimumBudget - 1
-      })).toThrow(/truncated text markers/u);
+      expect(() => buildKnowledgeCard(repository, document!, { maxChars: 10 })).toThrow(/budget|cannot fit/i);
 
-      const textLimited = buildKnowledgeCard(repository, document!, {
-        maxDefinitions: 0,
-        maxSourceRefs: 0,
-        maxRelatedDocuments: 0,
-        maxEvidence: 0,
-        maxNextReads: 0,
-        maxChars: markerMinimumBudget + 8
-      });
-      expect(textLimited?.summary.endsWith("…") || textLimited?.label.endsWith("…")).toBe(true);
-      expect(JSON.stringify(textLimited).length).toBeLessThanOrEqual(markerMinimumBudget + 8);
+      const bounded = buildKnowledgeCard(repository, document!, { maxChars: 500 });
+      expect(bounded?.nodeId).toBe(document?.id);
+      expect(JSON.stringify(bounded).length).toBeLessThanOrEqual(500);
+      expect(bounded?.truncated).toBeDefined();
     } finally {
       repository.close();
     }

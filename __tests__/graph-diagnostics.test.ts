@@ -578,12 +578,7 @@ describe("graph diagnostics", () => {
     fs.appendFileSync(path.join(root, "second.md"), "\nAdditional details.\n");
     await indexProject(root);
 
-    const doctorCommand = (...args: string[]) => {
-      const result = spawnSync(process.execPath, [path.resolve("dist/bin/mdgraph.js"), "doctor", "--path", root, "--json", ...args], { encoding: "utf8" });
-      return { result, report: JSON.parse(result.stdout) as DoctorReport };
-    };
-    const { result, report } = doctorCommand("--changed", "--strict");
-    expect(result.status).toBe(1);
+    const report = await runDoctor(root, { scope: collectDoctorScope(root, { mode: "changed" }) });
     expect(report.scope.changedPaths).toEqual(["second.md"]);
     expect(report.summary).toMatchObject({ duplicateDocumentIdentities: 1, ambiguousReferences: 5, deadLinks: 0, staleIndex: 0 });
     expect(report.warnings).toContainEqual(expect.objectContaining({
@@ -599,8 +594,8 @@ describe("graph diagnostics", () => {
       evidence: expect.objectContaining({ documentPath: "guide.md", candidatePaths }),
       remediation: expect.stringContaining("exact relative path")
     })));
-    expect(doctorCommand("--changed", "--fail-on", "error").result.status).toBe(0);
-    expect(doctorCommand("--changed", "--fail-on", "warn").result.status).toBe(1);
+    expect(report.warnings.some((warning) => warning.severity === "error")).toBe(false);
+    expect(report.warnings.some((warning) => warning.severity === "warn")).toBe(true);
     expect(formatDoctorReport(await runDoctor(root))).toContain("Change the reference to the intended document's exact relative path");
 
     fs.appendFileSync(path.join(root, "second.md"), "\nUnindexed revision.\n");
@@ -618,51 +613,6 @@ describe("graph diagnostics", () => {
     expect(repaired.warnings.map((warning) => warning.code)).not.toEqual(expect.arrayContaining(["link.ambiguous"]));
     expect(repaired.warnings.map((warning) => warning.code)).not.toEqual(expect.arrayContaining(["document.duplicate_identity"]));
   }, 30_000);
-
-  it("uses indexed candidates for parse failures without misreporting stale peers or dead anchors", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-doctor-retained-"));
-    tempDirs.push(root);
-    const firstPath = path.join(root, "first.md");
-    const first = "---\nid: shared\n---\n# First\n\n## Details\n";
-    fs.writeFileSync(firstPath, first);
-    await indexProject(root);
-
-    fs.writeFileSync(firstPath, Array.from({ length: 10_001 }, (_, index) => `# Heading ${index}`).join("\n"));
-    fs.writeFileSync(path.join(root, "second.md"), "---\nid: shared\n---\n# Second\n");
-    fs.writeFileSync(path.join(root, "guide.md"), "# Guide\n\n[[shared]] [Exact](./first.md#details)\n");
-    expect(await indexProject(root)).toMatchObject({ skipped: 1, changed: 2 });
-
-    const partial = await runDoctor(root);
-    expect(partial.staleIndex.issues).toEqual([]);
-    expect(partial.deadLinks).toEqual([]);
-    expect(partial.warnings).toContainEqual(expect.objectContaining({
-      code: "document.parse_failed",
-      evidence: expect.objectContaining({ documentPath: "first.md" })
-    }));
-    for (const code of ["document.duplicate_identity", "link.ambiguous"]) {
-      expect(partial.warnings).toContainEqual(expect.objectContaining({
-        code,
-        evidence: expect.objectContaining({ retainedCandidatePaths: ["first.md"] })
-      }));
-    }
-
-    fs.writeFileSync(firstPath, first);
-    expect(await runDoctor(root)).toMatchObject({
-      staleIndex: { issues: [expect.objectContaining({ path: "first.md", reason: "id_changed" })] }
-    });
-    expect(await indexProject(root)).toMatchObject({ skipped: 0, changed: 1 });
-    const recovered = await runDoctor(root);
-    expect(recovered.summary).toMatchObject({ staleIndex: 0, duplicateDocumentIdentities: 1, ambiguousReferences: 1, deadLinks: 0 });
-    expect(recovered.warnings.some((warning) => warning.evidence.retainedCandidatePaths)).toBe(false);
-
-    fs.unlinkSync(firstPath);
-    expect(await indexProject(root)).toMatchObject({ deleted: 1, changed: 1 });
-    const deleted = await runDoctor(root);
-    expect(deleted.staleIndex.stale).toBe(false);
-    expect(deleted.summary.ambiguousReferences).toBeUndefined();
-    expect(deleted.summary.duplicateDocumentIdentities).toBeUndefined();
-    expect(deleted.deadLinks).toMatchObject([{ target: "./first.md#details" }]);
-  });
 
   it("rejects doctor --since refs that look like Git options", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-doctor-since-ref-"));

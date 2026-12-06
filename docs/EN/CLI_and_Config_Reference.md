@@ -14,7 +14,7 @@ source_refs:
 
 # CLI and Config Reference
 
-Complete reference for MDGraph `1.3.0` CLI commands, MCP tool arguments, and `.mdgraph/config.json` defaults and limits.
+Complete reference for MDGraph `1.3.1` CLI commands, MCP tool arguments, and `.mdgraph/config.json` defaults and limits.
 
 ## General Conventions
 
@@ -197,10 +197,10 @@ The five MCP tools enforce `additionalProperties: false`:
 | Tool | Required | Optional |
 |---|---|---|
 | `mdgraph_status` | none | `projectPath` |
-| `mdgraph_search` | `query` | `limit` (positive integer, max `100`), `projectPath` |
-| `mdgraph_context` | `query` | `knownFiles` (`string[]`), `maxChars` (positive integer, max `200000`), `packingStrategy` (`mmr-style-document-round-robin` \| `mmr`), `preferType` (10 `DocumentKind` values), `projectPath` |
+| `mdgraph_search` | `query` | `limit` (positive integer, max `500`), `projectPath` |
+| `mdgraph_context` | `query` | `knownFiles` (`string[]`), `maxChars` (positive integer, max `1000000`), `packingStrategy` (`mmr-style-document-round-robin` \| `mmr`), `preferType` (10 `DocumentKind` values), `projectPath` |
 | `mdgraph_node` | `query` | `direction` (`in` \| `out`), `depth` (positive integer), `limit` (positive integer), `projectPath` |
-| `mdgraph_trace` | `from`, `to` | `depth` (positive integer, max `12`), `projectPath` |
+| `mdgraph_trace` | `from`, `to` | `depth` (positive integer, max `24`), `projectPath` |
 
 ---
 
@@ -260,20 +260,20 @@ Missing config fields inherit defaults safely; unknown keys are ignored during m
 | `docs.exclude` | `[]` | Applied in addition to built-in excludes |
 | `index.parseMdx` | `false` | Enables `.mdx` parsing |
 | `index.followGitignore` | `true` | Applies ordered `.gitignore` rules from repo root downward |
-| `index.maxFileBytes` | `524288` (512 KiB) | Max `10 MiB` (`10485760`); oversized files are skipped and reported |
-| `search.defaultLimit` | `8` | Max `100` |
-| `search.maxDepth` | `2` | Max `12` |
-| `search.maxContextChars` | `28000` | Max `200000` |
-| `search.highFrequencyEntityThreshold` | `50` | Max `100000` |
+| `index.maxFileBytes` | `524288` (512 KiB) | Max `50 MiB` (`52428800`); oversized files are skipped and reported |
+| `search.defaultLimit` | `8` | Max `500` |
+| `search.maxDepth` | `2` | Max `24` |
+| `search.maxContextChars` | `28000` | Max `1000000` |
+| `search.highFrequencyEntityThreshold` | `50` | Max `1000000` |
 | `entities.enabledKinds` | 8 standard kinds | Also supports `"decision"` |
 | `entities.stopEntities` | 6 common words | Suppresses inferred references; explicit `defines` ignore this list |
 | `embedding.enabled` | `false` | Enables local or Ollama vector indexing |
 | `embedding.provider` | `"local-hash"` | `"local-hash"` (compatibility lexical hash) or `"ollama"` |
 | `embedding.model` | `"mdgraph-local-hash-v1"` | e.g. `"nomic-embed-text"` for Ollama |
-| `embedding.dimensions` | `128` | Max `4096` (`768` for `nomic-embed-text`) |
-| `embedding.endpoint` | `"http://127.0.0.1:11434"` | Rejects URLs containing embedded credentials |
-| `embedding.timeoutMs` | `30000` | Covers response headers and full body; max `120000` |
-| `embedding.batchSize` | `16` | Max `256` |
+| `embedding.dimensions` | `128` | Max `16384` (`768` for `nomic-embed-text`) |
+| `embedding.endpoint` | `"http://127.0.0.1:11434"` | Rejects URLs containing embedded credentials; non-loopback hosts are surfaced in `semantic status` |
+| `embedding.timeoutMs` | `30000` | Covers response headers and full body; max `600000` |
+| `embedding.batchSize` | `16` | Max `1024` |
 
 ### Built-in excludes
 

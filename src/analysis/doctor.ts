@@ -919,7 +919,7 @@ function duplicateDefinitionWarning(issue: DefinitionCollision): DoctorWarning {
 function contentRiskWarning(issue: ContentRiskIssue): DoctorWarning {
   return {
     code: "content.risk",
-    severity: "warn",
+    severity: "info",
     message: `Potentially risky document content in ${issue.documentPath}`,
     evidence: { reason: issue.reason, documentPath: issue.documentPath, line: issue.line },
     affectedNodes: [{ kind: "document", path: issue.documentPath, line: issue.line }],

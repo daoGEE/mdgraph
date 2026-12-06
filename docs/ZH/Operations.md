@@ -116,7 +116,7 @@ mdgraph semantic status --path "/path/to/project"
 
 ## Node.js 构建要求与本地产物安全
 
-- **Node.js FTS5 实测要求**：运行环境需要内置支持 FTS5 的 `node:sqlite`，不能只看版本号 `>= 22.5.0`。实测部分早期构建（如标准 `22.5.0` 和 `22.13.0`）未内置 FTS5；Node `22.23.2` 与 `26.5.0` 已通过完整测试。MDGraph 在初始化表结构前会主动探测，缺少时返回 `sqlite_fts5_unavailable` 升级提示。
+- **Node.js FTS5 要求**：MDGraph 要求 Node.js `>= 22.23.2`（或 `>= 26.5.0`）且内置 `node:sqlite` 开启 FTS5。初始化表结构前会主动探测，若自定义构建缺少 FTS5，会返回 `sqlite_fts5_unavailable` 升级提示。
 - **仓库与发布安全**：
   - 不要把 `.mdgraph/graph.db`、`.mdgraph/parse-cache/`、私有 `bundle`（`.mdgraph/bundles/private/`）或含本地绝对路径的报告提交到版本库。
   - `.mdgraph/config.json` 不含凭据时推荐纳入 Git 管理（`embedding.endpoint` 禁止在 URL 中嵌入用户名和密码）。

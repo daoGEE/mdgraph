@@ -15,7 +15,7 @@
 - Build: `npm run build`
 - CLI smoke tests: Run `npm run build` first, then prioritize non-daemon commands: `node dist/bin/mdgraph.js index --json`, `status --json`, `search`, `context`, `node`, `trace`, `doctor`. For MCP or watcher changes, separately cover `serve --mcp` and `watch`.
 
-Node.js requires `>=22.5.0`. This project uses `node:sqlite`; current Node versions may print an experimental warning—as long as the command exits successfully, this is not a failure signal.
+Node.js requires `>=22.23.2` (with FTS5-enabled `node:sqlite`). Current Node versions may print an experimental warning—as long as the command exits successfully, this is not a failure signal.
 
 ## Documentation Graph Usage
 

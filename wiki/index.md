@@ -39,7 +39,7 @@ The core indexing and query path works locally without cloud services, embedding
 
 The MCP Registry lists MDGraph as `io.github.daoGEE/mdgraph`. Its installation prompt takes the absolute path of the project you want to index.
 
-MDGraph requires Node.js 22.5.0 or later with `node:sqlite` and SQLite FTS5. The stock Node.js 22.5.0 build lacks FTS5. Use an FTS5-capable build such as Node.js 22.23.2 or 26.5.0.
+MDGraph requires Node.js `>= 22.23.2` (or `>= 26.5.0`) with `node:sqlite` and SQLite FTS5 enabled.
 
 ```bash
 npm install -g @daogee/mdgraph

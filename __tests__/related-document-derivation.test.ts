@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -100,35 +99,6 @@ describe("provider-gated RELATED_TO derivation", () => {
       expect(relatedEdges(incompleteRepository)).toEqual([]);
     } finally {
       incompleteRepository.close();
-    }
-  });
-
-  it("exposes the experimental CLI command without contacting the configured provider", () => {
-    const root = relationshipFixture("ollama");
-    const result = spawnSync(process.execPath, [
-      "dist/bin/mdgraph.js",
-      "relationships",
-      "derive",
-      "--threshold",
-      "0.9",
-      "--json",
-      "--path",
-      root
-    ], { cwd: path.resolve("."), encoding: "utf8" });
-
-    expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({
-      provider: "ollama",
-      qualityGate: { passed: true },
-      relationshipPairs: 1,
-      directedEdges: 2,
-      mutation: { inserted: 2 }
-    });
-    const repository = new GraphRepository(openDatabase(root));
-    try {
-      expect(relatedEdges(repository)).toHaveLength(2);
-    } finally {
-      repository.close();
     }
   });
 });

@@ -6,7 +6,7 @@ import {
   SYNONYM_RETRIEVAL_BASELINE_CASES,
   WATCHER_FAILURE_BASELINE_CASES,
   runHistoricalBaseline
-} from "../src/evaluation/historical-baseline.js";
+} from "../../src/evaluation/historical-baseline.js";
 
 describe("historical capability baseline", () => {
   it("measures semantic, entity, context, and watch failure baselines without changing public eval query sets", async () => {

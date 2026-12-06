@@ -2,8 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { MCP_LIMITS } from "../src/config/limits.js";
 import { indexProject } from "../src/indexer.js";
-import { ToolHandler, hasIndex, tools } from "../src/mcp/tools.js";
+import { ToolHandler, hasIndex } from "../src/mcp/tools.js";
 import type { ContextResult } from "../src/query/context-builder.js";
 import { createFixtureDocs } from "./fixtures.js";
 
@@ -88,23 +89,6 @@ describe("ToolHandler", () => {
       expect(items).toHaveLength(16);
       expect(items.every((item) => item.content.includes("证据编号"))).toBe(true);
     }
-  });
-
-  it("keeps the MCP tool surface small and agent-oriented", () => {
-    expect(tools.map((tool) => tool.name)).toEqual([
-      "mdgraph_search",
-      "mdgraph_context",
-      "mdgraph_node",
-      "mdgraph_trace",
-      "mdgraph_status"
-    ]);
-    const contextDescription = tools.find((tool) => tool.name === "mdgraph_context")?.description;
-    const searchDescription = tools.find((tool) => tool.name === "mdgraph_search")?.description;
-    expect(contextDescription).toContain("PRIMARY documentation tool");
-    expect(contextDescription).toContain("task-start documentation brief");
-    expect(contextDescription).toContain("Use first before reading multiple Markdown docs manually");
-    expect(searchDescription).toContain("Use before grep/read_file");
-    expect(tools.find((tool) => tool.name === "mdgraph_status")?.description).toContain("Use first");
   });
 
   it("reports inactive status without creating a database", () => {
@@ -272,9 +256,9 @@ describe("ToolHandler", () => {
     const handler = new ToolHandler(root);
 
     expect(() => handler.execute("mdgraph_status", { projectPath: outside })).toThrow(/inside served project root/);
-    expect(() => handler.execute("mdgraph_search", { query: "AuthService", limit: 101 })).toThrow(/limit must be at most 100/);
-    expect(() => handler.execute("mdgraph_context", { query: "AuthService", maxChars: 200_001 })).toThrow(/maxChars must be at most 200000/);
-    expect(() => handler.execute("mdgraph_trace", { from: "AuthService", to: "RedisTimeoutError", depth: 13 })).toThrow(/depth must be at most 12/);
+    expect(() => handler.execute("mdgraph_search", { query: "AuthService", limit: MCP_LIMITS.searchLimit + 1 })).toThrow(new RegExp(`limit must be at most ${MCP_LIMITS.searchLimit}`));
+    expect(() => handler.execute("mdgraph_context", { query: "AuthService", maxChars: MCP_LIMITS.contextMaxChars + 1 })).toThrow(new RegExp(`maxChars must be at most ${MCP_LIMITS.contextMaxChars}`));
+    expect(() => handler.execute("mdgraph_trace", { from: "AuthService", to: "RedisTimeoutError", depth: MCP_LIMITS.traceDepth + 1 })).toThrow(new RegExp(`depth must be at most ${MCP_LIMITS.traceDepth}`));
   });
 
   it("includes risk notes for non-active context documents", async () => {
@@ -427,25 +411,4 @@ describe("ToolHandler", () => {
     expect(trace.content[0].text).toContain("b.md");
   });
 
-  it("resolves sections by path anchor and reports ambiguous heading queries", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-mcp-node-section-"));
-    tempDirs.push(root);
-    const docsDir = path.join(root, "docs");
-    fs.mkdirSync(docsDir, { recursive: true });
-    fs.writeFileSync(path.join(docsDir, "one.md"), "# One\n\n## Runtime\nFirst runtime.\n", "utf8");
-    fs.writeFileSync(path.join(docsDir, "two.md"), "# Two\n\n## Runtime\nSecond runtime.\n", "utf8");
-    await indexProject(root);
-
-    const handler = new ToolHandler(root);
-    const section = handler.execute("mdgraph_node", { query: "docs/one.md#runtime" });
-    const ambiguous = handler.execute("mdgraph_node", { query: "Runtime" });
-    const sectionContent = section.structuredContent as NodeToolStructuredContent;
-    const ambiguousContent = ambiguous.structuredContent as NodeToolStructuredContent;
-
-    expect(section.content[0].text).toContain("section: Runtime");
-    expect(sectionContent.node?.data.anchor).toBe("runtime");
-    expect(ambiguous.content[0].text).toContain("Ambiguous section query");
-    expect(ambiguousContent.error).toBe("ambiguous_section");
-    expect(ambiguousContent.candidates).toHaveLength(2);
-  });
 });

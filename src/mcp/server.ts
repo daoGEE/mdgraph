@@ -7,7 +7,7 @@ import { SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_UNINDEXED } from "./server-ins
 import { McpInputError, ToolHandler, hasIndex, tools } from "./tools.js";
 import { openReadOnlyDatabase } from "../db/connection.js";
 import { packageVersion } from "../version.js";
-import { assertProjectFilesInsideRoot, isPathInsideOrEqual } from "../utils/path-safety.js";
+import { assertBoundProjectRoot, assertProjectDirectory } from "../utils/path-safety.js";
 import { watchProject, type WatchHandle } from "../watcher/file-watcher.js";
 
 export const PROTOCOL_VERSION = "2024-11-05";
@@ -33,8 +33,9 @@ export class MCPServer {
   private watchRoot: string | undefined;
 
   constructor(private readonly transport: JsonRpcTransport, options: MCPServerOptions = {}) {
-    this.boundProjectRoot = fs.realpathSync(validatedProjectRoot(path.resolve(options.projectRoot ?? process.cwd())));
-    this.projectRoot = validatedProjectRoot(path.resolve(options.projectRoot ?? process.cwd()));
+    const resolvedRoot = assertProjectDirectory(options.projectRoot ?? process.cwd());
+    this.boundProjectRoot = fs.realpathSync(resolvedRoot);
+    this.projectRoot = resolvedRoot;
     this.watchEnabled = options.watch ?? true;
     this.toolHandler = this.createToolHandler(this.projectRoot);
     this.watchSemantic = options.semantic;
@@ -112,11 +113,7 @@ export class MCPServer {
   private async handleInitialize(request: JsonRpcRequest): Promise<void> {
     let projectRoot: string;
     try {
-      projectRoot = validatedProjectRoot(projectRootFromInitialize(request.params) ?? this.projectRoot);
-      assertProjectFilesInsideRoot(this.boundProjectRoot, projectRoot);
-      if (!isPathInsideOrEqual(this.boundProjectRoot, fs.realpathSync(projectRoot))) {
-        throw new Error(`Initialize root must stay inside served project root: ${this.boundProjectRoot}`);
-      }
+      projectRoot = assertBoundProjectRoot(this.boundProjectRoot, projectRootFromInitialize(request.params) ?? this.projectRoot);
     } catch (error) {
       mcpDebug("initialize rejected", { id: request.id, error: errorMessage(error) });
       this.transport.sendError(request.id, ErrorCodes.InvalidParams, error instanceof Error ? error.message : String(error), mcpErrorData("initialize.params", { projectRoot: this.projectRoot }));
@@ -260,15 +257,4 @@ function projectRootFromInitialize(params: unknown): string | undefined {
 
 function fileUriToPath(uri: string): string {
   return path.resolve(fileURLToPath(uri));
-}
-
-function validatedProjectRoot(projectRoot: string): string {
-  const resolved = path.resolve(projectRoot);
-  if (!fs.existsSync(resolved)) {
-    throw new Error(`Project root does not exist: ${resolved}`);
-  }
-  if (!fs.statSync(resolved).isDirectory()) {
-    throw new Error(`Project root is not a directory: ${resolved}`);
-  }
-  return resolved;
 }

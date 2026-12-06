@@ -103,11 +103,7 @@ npm run typecheck
 npm run docs:check
 npm run build
 npm run test:run
-npm run baseline:historical
-npm run baseline:entity-extraction
-npm run baseline:context-packing
-npm run baseline:structured-query
-npm run baseline:related-documents
+npm run test:cli
 npm run smoke:cli
 npm run smoke:eval
 npm run smoke:pack
@@ -115,6 +111,8 @@ npm run smoke:clean
 npm run task:public-check
 git diff --check
 ```
+
+Run relevant regression baselines when changing retrieval, extraction, packing, query, wiki, or indexing performance (`baseline:historical`, `baseline:entity-extraction`, `baseline:context-packing`, `baseline:structured-query`, `baseline:related-documents`, `baseline:knowledge-wiki`, `baseline:performance`).
 
 Run an end-to-end self-check on the repository itself:
 

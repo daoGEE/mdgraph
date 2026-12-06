@@ -44,6 +44,8 @@ jobs:
           npm run typecheck
           npm run build
           npm run test:run
+          npm run test:cli
+          npm run test:release
           npm run smoke:cli
           npm run smoke:eval
           npm run smoke:pack

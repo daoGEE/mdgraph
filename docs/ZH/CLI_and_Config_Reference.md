@@ -14,7 +14,7 @@ source_refs:
 
 # CLI 与配置参考
 
-本文汇总 MDGraph `1.3.0` 的全部命令行接口、MCP 工具参数以及 `.mdgraph/config.json` 配置项。
+本文汇总 MDGraph `1.3.1` 的全部命令行接口、MCP 工具参数以及 `.mdgraph/config.json` 配置项。
 
 ## 通用约定
 
@@ -202,10 +202,10 @@ MCP 服务暴露固定 5 个工具，输入严格校验（禁止传入未声明�
 | 工具名 | 必填参数 | 可选参数 |
 |---|---|---|
 | `mdgraph_status` | 无 | `projectPath` |
-| `mdgraph_search` | `query` | `limit`（正整数，上限 `100`）、`projectPath` |
-| `mdgraph_context` | `query` | `knownFiles`（字符串数组）、`maxChars`（正整数，上限 `200000`）、`packingStrategy`（`mmr-style-document-round-robin` \| `mmr`）、`preferType`（10 种文档类型枚举）、`projectPath` |
+| `mdgraph_search` | `query` | `limit`（正整数，上限 `500`）、`projectPath` |
+| `mdgraph_context` | `query` | `knownFiles`（字符串数组）、`maxChars`（正整数，上限 `1000000`）、`packingStrategy`（`mmr-style-document-round-robin` \| `mmr`）、`preferType`（10 种文档类型枚举）、`projectPath` |
 | `mdgraph_node` | `query` | `direction`（`in` \| `out`）、`depth`（正整数）、`limit`（正整数）、`projectPath` |
-| `mdgraph_trace` | `from`, `to` | `depth`（正整数，上限 `12`）、`projectPath` |
+| `mdgraph_trace` | `from`, `to` | `depth`（正整数，上限 `24`）、`projectPath` |
 
 ---
 
@@ -265,20 +265,20 @@ MCP 服务暴露固定 5 个工具，输入严格校验（禁止传入未声明�
 | `docs.exclude` | `[]` | 在内置排除规则之上叠加自定义排除 glob |
 | `index.parseMdx` | `false` | 设为 `true` 时解析匹配到的 `.mdx` 文件 |
 | `index.followGitignore` | `true` | 按目录层级遵循项目 `.gitignore` 规则 |
-| `index.maxFileBytes` | `524288`（512 KiB） | 单文件最大字节数，上限 `10 MiB`（`10485760`），超限文件将被跳过并记入 `skippedFiles` |
-| `search.defaultLimit` | `8` | 默认返回条数，上限 `100` |
-| `search.maxDepth` | `2` | `context` 与 `trace` 边界上限参考值，最大深度限制 `12` |
-| `search.maxContextChars` | `28000` | 上下文总字符预算上限，最高 `200000` |
-| `search.highFrequencyEntityThreshold` | `50` | 高频实体降噪阈值，上限 `100000` |
+| `index.maxFileBytes` | `524288`（512 KiB） | 单文件最大字节数，上限 `50 MiB`（`52428800`），超限文件将被跳过并记入 `skippedFiles` |
+| `search.defaultLimit` | `8` | 默认返回条数，上限 `500` |
+| `search.maxDepth` | `2` | `context` 与 `trace` 边界上限参考值，最大深度限制 `24` |
+| `search.maxContextChars` | `28000` | 上下文总字符预算上限，最高 `1000000` |
+| `search.highFrequencyEntityThreshold` | `50` | 高频实体降噪阈值，上限 `1000000` |
 | `entities.enabledKinds` | 8 类常见实体 | 可选包含 `symbol`、`api_route`、`error_code`、`config_key`、`file_path`、`command`、`package`、`concept`、`decision` |
 | `entities.stopEntities` | 6 个常见泛词 | 抑制推断引用；作者在 `defines` 中显式声明的定义不受此列表限制 |
 | `embedding.enabled` | `false` | 是否开启向量索引与检索 |
 | `embedding.provider` | `"local-hash"` | `"local-hash"`（兼容词法哈希）或 `"ollama"`（本地语义模型） |
 | `embedding.model` | `"mdgraph-local-hash-v1"` | 使用 Ollama 时填写如 `"nomic-embed-text"` |
-| `embedding.dimensions` | `128` | 向量维度，上限 `4096`（使用 `nomic-embed-text` 通常设为 `768`） |
-| `embedding.endpoint` | `"http://127.0.0.1:11434"` | 本地服务地址；出于安全考虑，拒绝在 URL 中内嵌用户名或密码 |
-| `embedding.timeoutMs` | `30000` | 覆盖响应头与完整响应体的超时毫秒数，上限 `120000` |
-| `embedding.batchSize` | `16` | 单次向量请求批大小，上限 `256` |
+| `embedding.dimensions` | `128` | 向量维度，上限 `16384`（使用 `nomic-embed-text` 通常设为 `768`） |
+| `embedding.endpoint` | `"http://127.0.0.1:11434"` | 服务地址；拒绝在 URL 中内嵌用户名或密码；非回环地址会在 `semantic status` 中明确提示 |
+| `embedding.timeoutMs` | `30000` | 覆盖响应头与完整响应体的超时毫秒数，上限 `600000` |
+| `embedding.batchSize` | `16` | 单次向量请求批大小，上限 `1024` |
 
 ### 内置默认排除列表
 

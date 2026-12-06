@@ -8,7 +8,7 @@ The v1 plan was migrated with an explicit `wiki` output directory. Existing page
 
 The refreshed repository index contained 38 documents, 317 sections, 262 entities, 26 source refs, and 1,648 edges, with zero skipped files and no embeddings. Every page brief reported fresh index evidence, fresh selected dependencies, and zero evidence gaps. Brief evidence use ranged from 26,109 to 27,985 characters within a 28,000-character budget.
 
-Final status: **6 current, 0 needs update, 0 missing, 0 orphaned**. Verification returned **valid with zero errors and zero warnings**. The machine-readable dependency hashes and results are in `validation/wiki-acceptance.json` in the repository.
+Final status: **6 current, 0 needs update, 0 missing, 0 orphaned**. Verification returned **valid with zero errors and zero warnings** (reproducible via `mdgraph wiki verify wiki --plan wiki/wiki-plan.json --json`).
 
 `current` means recorded dependencies and maintenance fields match. Verification explicitly reports `contentReview: not-evaluated`; prose review and executed user steps are recorded separately below.
 
@@ -26,7 +26,7 @@ A local npm tarball of the validated source revision was installed offline, with
 | Start stdio MCP without watch | Initialization succeeded; exactly five tools were listed |
 | Call all five MCP tools | Status, search, context, node, and trace returned successful results |
 
-The command/tool record is in `validation/installed-wiki-workflow.json`. This is an actual local package installation, not a test of the published registry release or a graphical host configuration.
+This was an actual local package installation, not a test of the published registry release or a graphical host configuration.
 
 ## Automated checks
 
@@ -47,7 +47,7 @@ The fixed orchard fixture was measured before (`9cf7a05`) and after the redesign
 | OrchardScheduler entity | 1,002 | 2,298 | 1 |
 | Scheduler source reference | 816 | 1,816 | 1 |
 
-Ownership and reading guidance increased output size; all three Cards stayed below 4,000 characters. Reproduce current output with `npm run baseline:knowledge-wiki`. Full measurements and provenance are in `validation/knowledge-wiki-baseline.json`.
+Ownership and reading guidance increased output size; all three Cards stayed below 4,000 characters. Reproduce current output with `npm run baseline:knowledge-wiki`.
 
 For the 500-document synthetic workload, Card median time was 10.71 ms before and 9.38 ms after; context median time was 25.60 ms before and 24.93 ms after. These single local runs do not establish a speedup. They showed no obvious regression under the measured workload; memory observations are post-operation process memory rather than peak allocation.
 

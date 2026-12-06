@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../src/config/load-config.js";
 import { openDatabase, openExistingDatabase } from "../src/db/connection.js";
 import { GraphRepository } from "../src/db/repositories.js";
 import { buildGraphRecords } from "../src/extraction/graph-builder.js";
 import { indexProject } from "../src/indexer.js";
 import { resolveDocumentIdentities } from "../src/parser/document-identities.js";
+import * as markdownParser from "../src/parser/markdown-parser.js";
 import { parseMarkdownDocument } from "../src/parser/markdown-parser.js";
 import { LinkResolver } from "../src/resolution/link-resolver.js";
 
@@ -112,9 +113,20 @@ describe("document identity collisions", () => {
     expect(initial.edges.filter((edge) => edge.kind === "DEPENDS_ON")).toContainEqual(expect.objectContaining({ fromId: source.id, toId: original.id }));
     expect(initial.edges.filter((edge) => edge.kind === "LINKS_TO")).toContainEqual(expect.objectContaining({ toId: original.id }));
     const outgoing = initial.edges.find((edge) => edge.kind === "LINKS_TO" && edge.toId === source.id)!;
-    write(root, "first.md", Array.from({ length: 10_001 }, (_, index) => `# Heading ${index}`).join("\n"));
+    write(root, "first.md", "# Broken First\n");
     write(root, "second.md", sharedTarget("Second", "SecondSymbol"));
-    expect(await indexProject(root)).toMatchObject({ changed: 1, skipped: 1 });
+    const originalParse = markdownParser.parseMarkdownInput;
+    const spy = vi.spyOn(markdownParser, "parseMarkdownInput").mockImplementation((input) => {
+      if (input.relativePath === "first.md") {
+        throw new Error("Simulated parse failure");
+      }
+      return originalParse(input);
+    });
+    try {
+      expect(await indexProject(root)).toMatchObject({ changed: 1, skipped: 1 });
+    } finally {
+      spy.mockRestore();
+    }
     const partial = readGraph(root);
     expect(partial.documents).toContainEqual(original);
     expect(partial.documents).toHaveLength(3);

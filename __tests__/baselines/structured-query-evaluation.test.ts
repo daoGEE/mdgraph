@@ -3,7 +3,7 @@ import {
   STRUCTURED_QUERY_EVALUATION_VERSION,
   STRUCTURED_QUERY_GATES,
   runStructuredQueryEvaluation
-} from "../src/evaluation/structured-query-evaluation.js";
+} from "../../src/evaluation/structured-query-evaluation.js";
 
 describe("structured query evaluation", () => {
   it("meets deterministic correctness, parameterization, and injection-isolation gates", async () => {

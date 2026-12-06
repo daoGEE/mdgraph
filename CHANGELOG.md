@@ -4,6 +4,14 @@ All notable changes to MDGraph are documented here. MDGraph follows semantic ver
 
 ## Unreleased
 
+## 1.3.1 - 2026-12-06
+
+- MDGraph now requires Node.js 22.23.2 or later. Upgrade Node.js before installing this release if you are on an earlier version.
+- Larger Markdown documents can be indexed without fixed syntax-tree node or depth limits. The configurable file-size ceiling is now 50 MiB and the context budget can be configured up to one million characters.
+- The incremental parser cache uses a size-bounded, compressed JSON snapshot. Documents are parsed again if a cache entry is unavailable or incompatible.
+- Semantic status identifies loopback and remote embedding endpoints and explains when document text is sent to a remote host. The doctor reports potentially risky document content at informational severity.
+- The package includes reorganized English and Chinese guides covering setup, CLI and MCP usage, configuration, operations, and release verification.
+
 ## 1.3.0 - 2026-12-05
 
 ### Added

@@ -25,7 +25,7 @@ flowchart LR
 
 - [Quick Start and Markdown Guide](Quick_Start_and_Markdown_Guide.md) — Install, index, and run your first queries in 5 minutes, plus how to author front matter, headings, links, and code blocks for clean graph extraction.
 - [Agent Integration](Agent_Integration.md) — Connect the stdio MCP server to Claude Code, Cursor, Copilot Chat, Codex CLI, or generic MCP hosts, with recommended workflows and troubleshooting.
-- [CLI and Config Reference](CLI_and_Config_Reference.md) — Complete reference for all `1.3.0` CLI commands, flags, MCP tool schemas, and `.mdgraph/config.json` defaults and limits.
+- [CLI and Config Reference](CLI_and_Config_Reference.md) — Complete reference for all `1.3.1` CLI commands, flags, MCP tool schemas, and `.mdgraph/config.json` defaults and limits.
 
 ### Retrieval, Governance & Operations
 

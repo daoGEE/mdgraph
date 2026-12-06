@@ -1220,7 +1220,7 @@ function parseUnitInterval(value: string): number {
 
 function doctorIssueCount(summary: Awaited<ReturnType<typeof runDoctor>>["summary"]): number {
   return Object.entries(summary)
-    .filter(([key]) => key !== "documents")
+    .filter(([key]) => key !== "documents" && key !== "contentRisks")
     .reduce((total, [, value]) => total + Number(value), 0);
 }
 

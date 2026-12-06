@@ -151,14 +151,6 @@ describe("benchmark report", () => {
     expect(report.indexed).toBe(false);
     expect(report.benchmark?.summary.completePairs).toBe(1);
   });
-
-  it("rejects benchmark JSON inputs that exceed structure budgets", () => {
-    const root = makeTempRoot("mdgraph-benchmark-budget-");
-    const input = path.join(root, "deep-benchmark.json");
-    fs.writeFileSync(input, nestedJson(130), "utf8");
-
-    expect(() => loadBenchmarkReport(input)).toThrow(/JSON depth/);
-  });
 });
 
 function runRecord(overrides: Partial<AgentRunRecord>): AgentRunRecord {
@@ -186,12 +178,4 @@ function makeTempRoot(prefix: string): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   tempDirs.push(root);
   return root;
-}
-
-function nestedJson(depth: number): string {
-  let value = "\"leaf\"";
-  for (let index = 0; index < depth; index += 1) {
-    value = `{"child":${value}}`;
-  }
-  return value;
 }

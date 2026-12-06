@@ -81,7 +81,7 @@ Stored at `.mdgraph/graph.db` using WAL mode and foreign-key cascades ([src/db/s
 - **Provider isolation**: `local-hash` is a lexical compatibility hash. Real semantic retrieval requires Ollama and degrades gracefully to lexical/entity/graph search with `semanticDiagnostic` whenever unavailable.
 - **Derived & reserved edges**: `RELATED_TO` is only emitted by explicit `relationships derive` and excluded from `doctor` orphan/weak-link counts. `SAME_AS` and `CONTRADICTS` remain `reserved`; contradiction-like signals stay in `doctor` warnings.
 - **Read-only interop**: `export graphjson` omits chunk/section prose, vectors, and absolute roots; `import graphjson --verify` validates structure and `graphHash` without merging into `.mdgraph/graph.db`.
-- **Private bundles**: `bundle create` produces local `.mdgraph/bundles/private/` snapshots (no prose, includes DB and config), not sanitized public exports.
+- **Private bundles**: `bundle create` produces local `.mdgraph/bundles/private/` snapshots containing a full `VACUUM INTO` copy of `graph.db` (including section and chunk prose) plus config and reports, not sanitized public exports.
 
 ---
 
@@ -176,14 +176,14 @@ Top-level shapes below are governed by the contract ledger; nested graph records
 
 - **Top-level fields**: `projectRoot`, `summary`, `staleIndex`, issue arrays (`orphanDocs`, `deadLinks`, `staleSourceRefs`, `missingDefinitions`, `weaklyLinkedDocs`, `possibleContradictions`, `contentRisks`, `frontmatterDiagnostics`), typed `warnings` (`code`, `severity`, `message`, `evidence`, `affectedNodes`, `remediation`), `health` (`graph` & `storage`), and `scope` (`mode`, `baseRef`, `changedPaths`, `deletedPaths`, `renamedPaths`, `untrackedPaths`, `globalHealthIncluded`) when `--changed` or `--since` is used.
 - Duplicate identities and ambiguous links add `summary.duplicateDocumentIdentities` / `summary.ambiguousReferences` and list `retainedCandidatePaths` when applicable.
-- `--strict` exits non-zero on any summary issue count `> 0` (excluding `documents`); `--fail-on <error|warn|info>` exits non-zero based on warning severity.
+- `--strict` exits non-zero on any summary issue count `> 0` (excluding `documents` and advisory `contentRisks`); `--fail-on <error|warn|info>` exits non-zero based on warning severity (`content.risk` is reported as `info`).
 
 ### 7. Other Workflow JSON Contracts
 
 | Command | Top-level fields | Notes |
 |---|---|---|
 | `usage --json` | `projectRoot`, `commonOptions`, `workflows` | Read-free; never touches DB |
-| `semantic status --json` | `projectRoot`, `state`, `enabled`, `provider`, `model`, `dimensions`, `providerSupported`, `capability`, `runtimeStatus`, `indexed`, `chunks`, `vectors`, `vectorStorageFormat`, `indexedProviders`, `guidance` | `state`: `disabled \| not_indexed \| ready \| unsupported_provider \| needs_reindex` |
+| `semantic status --json` | `projectRoot`, `state`, `enabled`, `provider`, `model`, `dimensions`, `endpointLocality` (optional), `providerSupported`, `capability`, `runtimeStatus`, `indexed`, `chunks`, `vectors`, `vectorStorageFormat`, `indexedProviders`, `guidance` | `state`: `disabled \| not_indexed \| ready \| unsupported_provider \| needs_reindex` |
 | `query --json` (exp.) | `query`, `ast`, `execution`, `total`, `returned`, `truncated`, `items` | `execution.strategy`: `parameterized-sql` or `parameterized-hybrid-doctor` |
 | `relationships derive --json` (exp.) | `algorithmVersion`, `generatedAt`, `provider`, `model`, `dimensions`, `options`, `qualityGate`, `corpus`, `relationships`, `relationshipPairs`, `directedEdges`, `mutation` | Fails before mutation on gate or budget violations |
 | `wiki plan --json` (exp.) | `out`, `plan` (`format: "mdgraph-wiki-plan"`, `formatVersion: 2`, `wikiDir`, `graphHash`, `sourceHash`, `pages`, `suggestions`, `gaps`) | Reads v1 plans seamlessly |
@@ -226,4 +226,4 @@ MDGraph governs public surfaces under its frozen `1.0.0` baseline:
 ### Compatibility & Exit Rules
 
 - Non-zero exits are part of the contract for failed verification (`wiki verify`, `bundle verify`, `import graphjson --verify`), strict/severity `doctor` gates, and invalid CLI arguments.
-- Numeric config caps and JSON artifact bounds (50 MiB, max nesting depth 128) are enforced as safety invariants.
+- Numeric config values are validated at load time and JSON artifacts enforce a pre-read file byte limit (50 MiB) alongside schema validation.

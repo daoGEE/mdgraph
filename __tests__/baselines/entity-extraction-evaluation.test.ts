@@ -5,7 +5,7 @@ import {
   ENTITY_EXTRACTION_GATES,
   ENTITY_EXTRACTION_NOISE,
   runEntityExtractionEvaluation
-} from "../src/evaluation/entity-extraction-evaluation.js";
+} from "../../src/evaluation/entity-extraction-evaluation.js";
 
 describe("entity extraction evaluation", () => {
   it("meets the annotated precision and recall gates across Latin and CJK entities", () => {

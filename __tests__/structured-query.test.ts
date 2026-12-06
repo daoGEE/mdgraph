@@ -196,26 +196,6 @@ describe("structured query execution", () => {
       repository.close();
     }
   });
-
-  it("exposes the experimental query command without changing search or MCP", async () => {
-    const root = await structuredFixture();
-    const cli = spawnSync(process.execPath, [
-      "dist/bin/mdgraph.js",
-      "query",
-      "type:adr AND status:accepted ORDER BY path LIMIT 5",
-      "--json",
-      "--path",
-      root
-    ], { cwd: path.resolve("."), encoding: "utf8" });
-
-    expect(cli.status, cli.stderr).toBe(0);
-    expect(JSON.parse(cli.stdout)).toMatchObject({
-      execution: { strategy: "parameterized-sql" },
-      total: 1,
-      returned: 1,
-      items: [{ document: { path: "docs/adrs/auth.md" } }]
-    });
-  });
 });
 
 async function structuredFixture(): Promise<string> {
@@ -286,4 +266,3 @@ function writeDocument(root: string, relativePath: string, modifiedAt: string, c
   const modified = new Date(modifiedAt);
   fs.utimesSync(target, modified, modified);
 }
-import { spawnSync } from "node:child_process";

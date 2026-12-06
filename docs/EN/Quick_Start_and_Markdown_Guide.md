@@ -20,8 +20,7 @@ This guide covers two essentials: getting MDGraph running on your project in fiv
 
 MDGraph runs locally without cloud services, LLMs, or external embedding APIs. Your runtime requires:
 
-- Node.js `>= 22.5.0`.
-- Built-in `node:sqlite` with **FTS5** enabled (stock `22.5.0` and `22.13.0` builds may omit FTS5; use Node `22.23.2+` or `26.5.0+`).
+- Node.js `>= 22.23.2` (or `>= 26.5.0`) with built-in `node:sqlite` and **FTS5** enabled.
 
 Install the CLI globally and verify:
 

@@ -11,7 +11,7 @@ Thanks for helping improve MDGraph. Please review the scope, development workflo
 
 ## Development Setup
 
-Requires Node.js `>= 22.5.0` with FTS5 enabled in `node:sqlite` (`22.23.2+` or `26.5.0+` recommended).
+Requires Node.js `>= 22.23.2` (or `>= 26.5.0`) with FTS5 enabled in `node:sqlite`.
 
 ```bash
 git clone https://github.com/daoGEE/mdgraph.git

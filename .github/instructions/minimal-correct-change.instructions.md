@@ -6,10 +6,9 @@ applyTo: ["src/**/*.ts", "__tests__/**/*.ts", "docs/**/*.md", "package.json", "t
 
 # Minimal Correct Change Guardrail
 
-- Apply the user-level `minimal-correct-change` skill for implementation, bug fixes, refactors, and review tasks when relevant.
-- Treat it as a guardrail, not an override: MDGraph architecture, public contracts, testing requirements, security rules, and explicit user requests take precedence.
+- Prefer the smallest correct change that preserves MDGraph architecture, public contracts, testing requirements, and explicit user requests.
 - Before adding code, check whether deleting code, reusing existing module boundaries, Node.js standard APIs, SQLite constraints, or existing dependencies solves the current need.
 - Avoid new abstractions, dependencies, config knobs, services, or cross-module layers unless they remove real current duplication, simplify a concrete contract, or support an existing second use case.
 - Prefer focused edits inside existing MDGraph modules over new cross-module layers.
-- Use `overengineering-review` for diff/plan complexity review and `overengineering-audit` for repo-wide simplification audits.
+- Do not add speculative blocking guards or adversarial sandboxing for trusted local workspace files; align safety checks with real failure modes and keep recovery paths clear.
 - For non-trivial logic, leave the smallest focused test or runnable check that would fail if the behavior regresses.

@@ -21,4 +21,4 @@ You should receive an acknowledgement within seven days. Disclosure timing will 
 
 ## Scope
 
-MDGraph processes local Markdown and exposes results to local CLI or MCP clients. Reports involving path containment, SQLite artifacts, MCP input boundaries, Markdown content risks, and accidental publication of local data are especially relevant. Prompt injection contained in indexed documents is treated as untrusted content that should be surfaced to the agent, not executed as an instruction.
+MDGraph processes local Markdown and exposes results to local CLI or MCP clients. Reports involving path containment, SQLite artifacts, MCP input boundaries, and accidental publication of local data are especially relevant. Heuristic `content.risk` diagnostics and front-matter `trust_tier` labels are advisory hints surfaced to agents rather than a security sandbox against prompt injection.

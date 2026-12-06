@@ -116,7 +116,7 @@ mdgraph semantic status --path "/path/to/project"
 
 ## Node.js Requirements & Artifact Safety
 
-- **FTS5 requirement**: A `>= 22.5.0` version number alone is not enough—`node:sqlite` must include FTS5. Stock Node `22.5.0` and `22.13.0` builds may lack it, whereas `22.23.2` and `26.5.0` pass the full suite. MDGraph checks capability before writing schema and emits `sqlite_fts5_unavailable` if missing.
+- **FTS5 requirement**: MDGraph requires Node.js `>= 22.23.2` (or `>= 26.5.0`) with FTS5 enabled in `node:sqlite`. MDGraph probes capability before writing schema and emits `sqlite_fts5_unavailable` on custom builds without FTS5.
 - **Repository hygiene**:
   - Keep `.mdgraph/graph.db`, `.mdgraph/parse-cache/`, `.mdgraph/bundles/private/`, and reports with local paths out of version control.
   - Keep `.mdgraph/config.json` tracked (URLs with embedded credentials in `embedding.endpoint` are rejected).

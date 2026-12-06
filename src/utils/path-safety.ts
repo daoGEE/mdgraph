@@ -44,6 +44,17 @@ export function realPathForAccess(target: string): string {
   }
 }
 
+export function assertProjectDirectory(projectRoot: string): string {
+  const resolved = path.resolve(projectRoot);
+  if (!fs.existsSync(resolved)) {
+    throw new Error(`Project root does not exist: ${resolved}`);
+  }
+  if (!fs.statSync(resolved).isDirectory()) {
+    throw new Error(`Project root is not a directory: ${resolved}`);
+  }
+  return resolved;
+}
+
 export function assertProjectFilesInsideRoot(root: string, project: string): void {
   const actualRoot = fs.realpathSync(root);
   for (const target of [project, ...[".mdgraph", ".mdgraph/config.json", ".mdgraph/graph.db", ".mdgraph/graph.db-wal", ".mdgraph/graph.db-shm", ".mdgraph/graph.db-journal"].map((entry) => path.join(project, entry))]) {
@@ -51,4 +62,10 @@ export function assertProjectFilesInsideRoot(root: string, project: string): voi
       throw new Error(`Project files must stay inside served project root: ${root}. Start a separate MDGraph server with --path set to the intended external project.`);
     }
   }
+}
+
+export function assertBoundProjectRoot(boundProjectRoot: string, projectRoot: string): string {
+  const resolved = assertProjectDirectory(projectRoot);
+  assertProjectFilesInsideRoot(boundProjectRoot, resolved);
+  return resolved;
 }

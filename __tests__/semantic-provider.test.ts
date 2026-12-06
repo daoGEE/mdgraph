@@ -2,11 +2,9 @@ import fs from "node:fs";
 import http, { type Server } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
 import type { AddressInfo } from "node:net";
-import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/load-config.js";
+import { DEFAULT_CONFIG, loadConfig } from "../src/config/load-config.js";
 import { openDatabase } from "../src/db/connection.js";
 import { GraphRepository } from "../src/db/repositories.js";
 import { evaluateRetrievalAsync } from "../src/evaluation/retrieval-eval.js";
@@ -16,7 +14,7 @@ import { ToolHandler } from "../src/mcp/tools.js";
 import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, JsonRpcTransport, MessageHandler } from "../src/mcp/transport.js";
 import { buildContextAsync } from "../src/query/context-builder.js";
 import { explainSearchGraphAsync, searchGraph } from "../src/query/search.js";
-import { semanticStatusReportAsync } from "../src/semantic/status.js";
+import { semanticStatusReport, semanticStatusReportAsync } from "../src/semantic/status.js";
 import { createEmbeddingProvider, isSupportedEmbeddingProvider, registerEmbeddingProvider } from "../src/semantic/provider-registry.js";
 import { SYNONYM_RETRIEVAL_BASELINE_CASES } from "../src/evaluation/historical-baseline.js";
 
@@ -34,7 +32,6 @@ interface FakeOllama {
 
 const tempDirs: string[] = [];
 const servers: FakeOllama[] = [];
-const execFileAsync = promisify(execFile);
 
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()));
@@ -137,20 +134,6 @@ describe("embedding providers", () => {
       semanticDiagnostic: expect.objectContaining({ provider: "ollama", code: "provider_unavailable" }),
       results: expect.any(Array)
     }));
-
-    const cli = await execFileAsync(process.execPath, [
-      path.resolve("dist/bin/mdgraph.js"),
-      "search",
-      "Credential validation",
-      "--path",
-      root,
-      "--semantic",
-      "--json"
-    ]);
-    expect(cli.stderr).toContain("MDGraph semantic fallback [ollama/provider_unavailable]");
-    expect(JSON.parse(cli.stdout)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ document: expect.objectContaining({ path: "docs/identity-verification.md" }) })
-    ]));
 
     const transport = new TestTransport();
     const server = new MCPServer(transport, { projectRoot: root, watch: false });
@@ -258,6 +241,24 @@ describe("embedding providers", () => {
     } finally {
       replacementUnregister();
     }
+  });
+
+  it("classifies loopback vs remote embedding endpoints in semantic status", () => {
+    const remote = semanticStatusReport(
+      { ...DEFAULT_CONFIG, embedding: { ...DEFAULT_CONFIG.embedding, enabled: true, provider: "ollama", endpoint: "http://192.168.1.50:11434" } },
+      undefined,
+      undefined
+    );
+    const local = semanticStatusReport(
+      { ...DEFAULT_CONFIG, embedding: { ...DEFAULT_CONFIG.embedding, enabled: true, provider: "ollama", endpoint: "http://127.0.0.1:11434" } },
+      undefined,
+      undefined
+    );
+
+    expect(remote.endpointLocality).toBe("remote");
+    expect(remote.guidance.some((line) => line.includes("non-loopback host"))).toBe(true);
+    expect(local.endpointLocality).toBe("loopback");
+    expect(local.guidance.some((line) => line.includes("non-loopback host"))).toBe(false);
   });
 });
 

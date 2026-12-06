@@ -82,7 +82,7 @@ MDGraph 采用单向、确定性的处理流水线：
 - **检索与语义隔离**：`local-hash` 仅为历史兼容保留的词法哈希；真实语义依赖外部 Ollama 服务。一旦外部服务不可用、超时、未建完整向量或模型缺失，查询必须降级返回全文/实体/图结果并附带 `semanticDiagnostic`，不可把可用检索变成错误。
 - **派生边与保留边**：`RELATED_TO` 只能由显式 `relationships derive` 生成，且排除在 `doctor` 孤立/弱链接检查外；`SAME_AS` 与 `CONTRADICTS` 为 `reserved` 状态，当前仅通过 `doctor` 发出文本或引用冲突告警，不向图中写边。
 - **只读互操作原则**：`export graphjson` 仅导出结构化节点与边（不包含正文、文本块、向量与绝对项目根目录）；`import graphjson --verify` 仅做格式与哈希校验，不支持将外部图谱合并写回 `.mdgraph/graph.db`。
-- **隐私与导出边界**：`bundle create` 仅生成本地私有排障/CI 快照（`.mdgraph/bundles/private/`），不包含正文但包含配置与数据库文件，不用于公开脱敏分发。
+- **隐私与导出边界**：`bundle create` 仅生成本地私有排障快照（`.mdgraph/bundles/private/`），通过 `VACUUM INTO` 包含完整 `graph.db`（含章节与文本块正文）、配置与报告，不用于公开脱敏分发。
 
 ---
 
@@ -178,14 +178,14 @@ MDGraph 采用单向、确定性的处理流水线：
 
 - **顶层字段**：`projectRoot`、`summary`、`staleIndex`、各类问题数组（`orphanDocs`、`deadLinks`、`staleSourceRefs`、`missingDefinitions`、`weaklyLinkedDocs`、`possibleContradictions`、`contentRisks`、`frontmatterDiagnostics`）、行动导向的 `warnings`（含 `code`、`severity`、`message`、`evidence`、`affectedNodes`、`remediation`）、`health`（`graph` 与 `storage` 汇总），以及在使用 `--changed` / `--since` 时附带的 `scope`（`mode`、`baseRef`、`changedPaths`、`deletedPaths`、`renamedPaths`、`untrackedPaths`、`globalHealthIncluded`）。
 - 当存在重复文档 `id` 或歧义链接时，`summary.duplicateDocumentIdentities` 与 `summary.ambiguousReferences` 会包含正数计数，警告中携带冲突路径或 `retainedCandidatePaths`。
-- `--strict` 在除 `documents` 外的任一 `summary` 计数 `> 0` 时返回非零退出码；`--fail-on <error|warn|info>` 在存在不低于指定级别警告时返回非零退出码。
+- `--strict` 在除 `documents` 与启发式提醒 `contentRisks` 外的任一 `summary` 计数 `> 0` 时返回非零退出码；`--fail-on <error|warn|info>` 在存在不低于指定级别警告时返回非零退出码（`content.risk` 默认级别为 `info`）。
 
 ### 7. 其他工作流命令 JSON 摘要
 
 | 命令 | 关键顶层字段 | 说明 |
 |---|---|---|
 | `usage --json` | `projectRoot`、`commonOptions`、`workflows` | 不读写数据库 |
-| `semantic status --json` | `projectRoot`、`state`、`enabled`、`provider`、`model`、`dimensions`、`providerSupported`、`capability`、`runtimeStatus`、`indexed`、`chunks`、`vectors`、`vectorStorageFormat`、`indexedProviders`、`guidance` | `state` 为 `disabled \| not_indexed \| ready \| unsupported_provider \| needs_reindex` |
+| `semantic status --json` | `projectRoot`、`state`、`enabled`、`provider`、`model`、`dimensions`、`endpointLocality`（可选）、`providerSupported`、`capability`、`runtimeStatus`、`indexed`、`chunks`、`vectors`、`vectorStorageFormat`、`indexedProviders`、`guidance` | `state` 为 `disabled \| not_indexed \| ready \| unsupported_provider \| needs_reindex` |
 | `query --json`（实验） | `query`、`ast`、`execution`、`total`、`returned`、`truncated`、`items` | `execution.strategy` 为 `parameterized-sql` 或 `parameterized-hybrid-doctor` |
 | `relationships derive --json`（实验） | `algorithmVersion`、`generatedAt`、`provider`、`model`、`dimensions`、`options`、`qualityGate`、`corpus`、`relationships`、`relationshipPairs`、`directedEdges`、`mutation` | 不满足门禁或在预算超限时在写库前报错 |
 | `wiki plan --json`（实验） | `out`、`plan`（`format: "mdgraph-wiki-plan"`、`formatVersion: 2`、`wikiDir`、`graphHash`、`sourceHash`、`pages`、`suggestions`、`gaps`） | 兼容读取 v1 计划 |
@@ -228,4 +228,4 @@ MDGraph 以 `1.0.0` 冻结接口作为兼容锚点，按以下标签管理全部
 ### 兼容与退出码约定
 
 - 校验失败（`wiki verify`、`bundle verify`、`import graphjson --verify`）、严格检查未通过（`doctor --strict` / `--fail-on`）及非法参数必须以非零状态码退出。
-- 配置与路径数值限制属于安全契约，非法外部 JSON（过大或嵌套超过 128 层）会在解析校验前直接拒绝。
+- 配置数值在加载时校验，外部 JSON 工件在读取前强制文件大小上限（50 MiB）并由对应命令校验结构。

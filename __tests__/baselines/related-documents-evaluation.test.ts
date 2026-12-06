@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   RELATED_DOCUMENTS_GATES,
   runRelatedDocumentsEvaluation
-} from "../src/evaluation/related-documents-evaluation.js";
+} from "../../src/evaluation/related-documents-evaluation.js";
 
 describe("derived relationship evaluation", () => {
   it("meets precision, recall, provenance, and replacement gates", async () => {

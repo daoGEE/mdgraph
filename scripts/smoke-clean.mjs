@@ -38,9 +38,18 @@ try {
   }
   run(process.execPath, [npmCli, "test"], { cwd: tempRoot });
 
+  if (fs.existsSync(path.join(tempRoot, "dist"))) {
+    throw new Error("Unit npm test unexpectedly built dist in a clean snapshot.");
+  }
+
+  run(process.execPath, [npmCli, "run", "build"], { cwd: tempRoot });
+
   const builtCli = path.join(tempRoot, "dist", "bin", "mdgraph.js");
   if (!fs.existsSync(builtCli)) {
-    throw new Error(`npm test did not build the CLI in a clean snapshot: ${builtCli}`);
+    throw new Error(`npm run build did not build the CLI in a clean snapshot: ${builtCli}`);
+  }
+  if (fs.existsSync(path.join(tempRoot, "__tests__", "cli"))) {
+    run(process.execPath, [npmCli, "run", "test:cli"], { cwd: tempRoot });
   }
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true });

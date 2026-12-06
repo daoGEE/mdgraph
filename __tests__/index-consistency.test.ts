@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDatabase, openExistingDatabase, readSchemaMetadata } from "../src/db/connection.js";
 import { GraphRepository } from "../src/db/repositories.js";
 import { createDatabase } from "../src/db/sqlite-adapter.js";
@@ -9,6 +9,7 @@ import { indexProject } from "../src/indexer.js";
 import { registerEmbeddingProvider } from "../src/semantic/provider-registry.js";
 import { createFixtureDocs } from "./fixtures.js";
 import { buildGraphRecords } from "../src/extraction/graph-builder.js";
+import * as markdownParser from "../src/parser/markdown-parser.js";
 import { parseMarkdownDocument } from "../src/parser/markdown-parser.js";
 import { databasePath, loadConfig } from "../src/config/load-config.js";
 
@@ -242,11 +243,22 @@ describe("index consistency", () => {
     const beforeDocument = beforeRepository.allDocuments().find((document) => document.path === "docs/auth-v2-design.md")!;
     const beforeEdges = beforeRepository.edgesFromNode(beforeDocument.id);
     beforeRepository.close();
+
     const target = path.join(root, "docs", "auth-v2-design.md");
-    // This exceeds the parser's deterministic AST-node budget.
-    fs.writeFileSync(target, Array.from({ length: 10_001 }, (_, index) => `# Heading ${index}`).join("\n"), "utf8");
-    const result = await indexProject(root);
-    expect(result.skipped).toBe(1);
+    fs.appendFileSync(target, "\nUnparseable edit.\n", "utf8");
+    const originalParse = markdownParser.parseMarkdownInput;
+    const spy = vi.spyOn(markdownParser, "parseMarkdownInput").mockImplementation((input) => {
+      if (input.relativePath === "docs/auth-v2-design.md") {
+        throw new Error("Simulated parse failure");
+      }
+      return originalParse(input);
+    });
+    try {
+      const result = await indexProject(root);
+      expect(result.skipped).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
     const repository = new GraphRepository(openDatabase(root));
     try {
       expect(repository.allDocuments().some((document) => document.path === "docs/auth-v2-design.md")).toBe(true);
@@ -278,9 +290,20 @@ describe("index consistency", () => {
     fs.writeFileSync(targetPath, targetContent);
     await indexProject(root);
 
-    fs.writeFileSync(targetPath, Array.from({ length: 10_001 }, (_, index) => `# Heading ${index}`).join("\n"));
+    fs.writeFileSync(targetPath, "# Target broken\n");
     fs.writeFileSync(path.join(root, "docs", "consumer.md"), "# Consumer\n\n[Target](target.md)\n");
-    expect(await indexProject(root)).toMatchObject({ changed: 1, skipped: 1 });
+    const originalParse = markdownParser.parseMarkdownInput;
+    const spy = vi.spyOn(markdownParser, "parseMarkdownInput").mockImplementation((input) => {
+      if (input.relativePath === "docs/target.md") {
+        throw new Error("Simulated parse failure");
+      }
+      return originalParse(input);
+    });
+    try {
+      expect(await indexProject(root)).toMatchObject({ changed: 1, skipped: 1 });
+    } finally {
+      spy.mockRestore();
+    }
 
     fs.writeFileSync(targetPath, targetContent);
     expect((await indexProject(root)).skipped).toBe(0);

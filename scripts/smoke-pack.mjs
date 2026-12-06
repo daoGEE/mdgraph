@@ -68,19 +68,11 @@ try {
   assertPackedFile(packedFiles, "agent-pack/host-examples.md");
   assertPackedFile(packedFiles, "agent-pack/mcp-config.example.json");
   assertPackedFile(packedFiles, "agent-pack/prompts/status-doctor.md");
-  assertPackedFile(packedFiles, "docs/EN/Quick_Start_and_Markdown_Guide.md");
-  assertPackedFile(packedFiles, "docs/EN/Agent_Integration.md");
-  assertPackedFile(packedFiles, "docs/EN/CLI_and_Config_Reference.md");
-  assertPackedFile(packedFiles, "docs/EN/Retrieval_and_Context.md");
-  assertPackedFile(packedFiles, "docs/EN/Governance_and_Wiki.md");
-  assertPackedFile(packedFiles, "docs/EN/Operations.md");
-  assertPackedFile(packedFiles, "docs/EN/Architecture_and_Contracts.md");
-  assertPackedFile(packedFiles, "docs/EN/Evaluation_and_Release.md");
-  assertPackedFile(packedFiles, "docs/ZH/Quick_Start_and_Markdown_Guide.md");
-  assertPackedFile(packedFiles, "docs/ZH/Retrieval_and_Context.md");
-  assertPackedFile(packedFiles, "docs/ZH/Governance_and_Wiki.md");
-  assertPackedFile(packedFiles, "docs/ZH/Operations.md");
-  assertPackedFile(packedFiles, "docs/ZH/Architecture_and_Contracts.md");
+  for (const dir of ["docs/EN", "docs/ZH"]) {
+    for (const file of fs.readdirSync(path.join(repoRoot, dir)).filter((name) => name.endsWith(".md")).sort()) {
+      assertPackedFile(packedFiles, `${dir}/${file}`);
+    }
+  }
   assertPackedFile(packedFiles, "dist/wiki/wiki-plan.js");
   assertPackedFile(packedFiles, "dist/query/knowledge-card.js");
   const project = makeTempRoot("mdgraph-pack-workflow-");
@@ -189,11 +181,11 @@ function assertPackedFile(files, relativePath) {
 
 function assertNoInternalDocs(files) {
   const forbidden = [...files].filter((relativePath) => (
-    /^docs\/(?:EN|ZH)\/M\d+_/u.test(relativePath) ||
-    /^docs\/(?:EN|ZH)\/ADR-\d+-Retrieval-Evolution\.md$/u.test(relativePath) ||
-    relativePath.startsWith("docs/tasks/")
+    relativePath.startsWith("docs/tasks/") ||
+    relativePath.startsWith(".mdgraph/") ||
+    relativePath.endsWith(".DS_Store")
   ));
   if (forbidden.length > 0) {
-    throw new Error(`Internal implementation docs were packed: ${forbidden.sort().join(", ")}`);
+    throw new Error(`Internal or local-only files were packed: ${forbidden.sort().join(", ")}`);
   }
 }

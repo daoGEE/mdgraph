@@ -25,7 +25,7 @@ import {
 import { explainSearchGraphAsync, searchGraph } from "../query/search.js";
 import { traceNodes, type TraceResult } from "../query/trace.js";
 import { DOCUMENT_KINDS, isDocumentKind, type DocumentKind, type MDGraphConfig, type SearchResult } from "../types.js";
-import { assertProjectFilesInsideRoot, isPathInsideOrEqual } from "../utils/path-safety.js";
+import { assertBoundProjectRoot, assertProjectDirectory } from "../utils/path-safety.js";
 import type { WatchHealthSnapshot } from "../watcher/watch-health.js";
 
 export interface McpToolDefinition {
@@ -147,12 +147,8 @@ export class ToolHandler {
     private readonly watchHealthProvider?: (projectRoot: string) => WatchHealthSnapshot | undefined,
     private readonly openIndex = openExistingDatabase
   ) {
-    this.boundProjectRoot = fs.realpathSync(validatedProjectRoot(path.resolve(boundProjectRoot)));
-    this.defaultProjectRoot = validatedProjectRoot(path.resolve(defaultProjectRoot));
-    assertProjectFilesInsideRoot(this.boundProjectRoot, this.defaultProjectRoot);
-    if (!isPathInsideOrEqual(this.boundProjectRoot, fs.realpathSync(this.defaultProjectRoot))) {
-      throw new McpInputError(`Default project root must stay inside served root: ${this.boundProjectRoot}`);
-    }
+    this.boundProjectRoot = fs.realpathSync(validatedProjectDirectory(boundProjectRoot));
+    this.defaultProjectRoot = validatedBoundProjectRoot(defaultProjectRoot, this.boundProjectRoot);
   }
 
   getTools(): McpToolDefinition[] {
@@ -314,7 +310,6 @@ export class ToolHandler {
   }
 
   private withRepository(projectRoot: string, fn: (repository: GraphRepository) => McpToolResult): McpToolResult {
-    assertProjectFilesInsideRoot(this.boundProjectRoot, projectRoot);
     const repository = new GraphRepository(this.openIndex(projectRoot));
     try {
       return fn(repository);
@@ -326,7 +321,6 @@ export class ToolHandler {
   }
 
   private async withRepositoryAsync(projectRoot: string, fn: (repository: GraphRepository) => Promise<McpToolResult>): Promise<McpToolResult> {
-    assertProjectFilesInsideRoot(this.boundProjectRoot, projectRoot);
     const repository = new GraphRepository(this.openIndex(projectRoot));
     try {
       return await fn(repository);
@@ -649,28 +643,20 @@ function resolveProjectRoot(rawProjectPath: unknown, fallback: string, boundProj
   return validatedBoundProjectRoot(path.resolve(rawProjectPath), boundProjectRoot);
 }
 
-function validatedProjectRoot(projectRoot: string): string {
-  if (!fs.existsSync(projectRoot)) {
-    throw new McpInputError(`Project root does not exist: ${projectRoot}`);
-  }
-  const stat = fs.statSync(projectRoot);
-  if (!stat.isDirectory()) {
-    throw new McpInputError(`Project root is not a directory: ${projectRoot}`);
-  }
-  return projectRoot;
-}
-
-function validatedBoundProjectRoot(projectRoot: string, boundProjectRoot: string): string {
-  const resolved = validatedProjectRoot(projectRoot);
+function validatedProjectDirectory(projectRoot: string): string {
   try {
-    assertProjectFilesInsideRoot(boundProjectRoot, resolved);
+    return assertProjectDirectory(projectRoot);
   } catch (error) {
     throw new McpInputError(error instanceof Error ? error.message : String(error));
   }
-  if (!isPathInsideOrEqual(boundProjectRoot, fs.realpathSync(resolved))) {
-    throw new McpInputError(`projectPath must stay inside served project root: ${boundProjectRoot}`);
+}
+
+function validatedBoundProjectRoot(projectRoot: string, boundProjectRoot: string): string {
+  try {
+    return assertBoundProjectRoot(boundProjectRoot, projectRoot);
+  } catch (error) {
+    throw new McpInputError(error instanceof Error ? error.message : String(error));
   }
-  return resolved;
 }
 
 function requiredString(value: unknown, field: string): string {

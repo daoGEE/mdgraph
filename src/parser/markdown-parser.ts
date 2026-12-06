@@ -3,7 +3,6 @@ import path from "node:path";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { PARSER_LIMITS } from "../config/limits.js";
 import type { CodeSnippet, MarkdownLink, ParsedDocument, ParsedSection, WikiLink } from "../types.js";
 import { contentHash, stableId } from "../utils/id.js";
 import { assertInsideRoot } from "../utils/path-safety.js";
@@ -315,17 +314,15 @@ function firstH1(headings: HeadingInfo[]): string | undefined {
 
 function textOf(node: MdastNode): string {
   let text = "";
-  let visited = 0;
-  const stack: Array<{ node: MdastNode; depth: number }> = [{ node, depth: 0 }];
+  const stack: MdastNode[] = [node];
   while (stack.length) {
     const current = stack.pop()!;
-    assertTraversalBudget(++visited, current.depth);
-    if (typeof current.node.value === "string") {
-      text += current.node.value;
+    if (typeof current.value === "string") {
+      text += current.value;
     }
-    const children = current.node.children ?? [];
+    const children = current.children ?? [];
     for (let index = children.length - 1; index >= 0; index -= 1) {
-      stack.push({ node: children[index], depth: current.depth + 1 });
+      stack.push(children[index]);
     }
   }
   return text.trim();
@@ -336,24 +333,13 @@ function findSectionId(sections: ParsedSection[], line: number): string | undefi
 }
 
 function visit(node: MdastNode, callback: (node: MdastNode) => void): void {
-  let visited = 0;
-  const stack: Array<{ node: MdastNode; depth: number }> = [{ node, depth: 0 }];
+  const stack: MdastNode[] = [node];
   while (stack.length) {
     const current = stack.pop()!;
-    assertTraversalBudget(++visited, current.depth);
-    callback(current.node);
-    const children = current.node.children ?? [];
+    callback(current);
+    const children = current.children ?? [];
     for (let index = children.length - 1; index >= 0; index -= 1) {
-      stack.push({ node: children[index], depth: current.depth + 1 });
+      stack.push(children[index]);
     }
-  }
-}
-
-function assertTraversalBudget(nodes: number, depth: number): void {
-  if (nodes > PARSER_LIMITS.maxAstNodes) {
-    throw new Error(`Markdown AST exceeds node budget (${PARSER_LIMITS.maxAstNodes}).`);
-  }
-  if (depth > PARSER_LIMITS.maxAstDepth) {
-    throw new Error(`Markdown AST exceeds depth budget (${PARSER_LIMITS.maxAstDepth}).`);
   }
 }

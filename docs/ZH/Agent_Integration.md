@@ -98,21 +98,7 @@ mdgraph serve --mcp --no-watch --path "/absolute/path/to/project"
 
 ## 写入项目代理指令
 
-将以下共享指令放进宿主的规则文件（仓库内的 [agent-pack/mdgraph-agent-instructions.md](../../agent-pack/mdgraph-agent-instructions.md) 也提供了可直接复用的版本）：
-
-```text
-Use MDGraph before reading multiple Markdown files manually.
-
-- Start with mdgraph_status if index availability is unclear.
-- Use mdgraph_context for cross-document design, ADR, runbook, API, incident, source-ref, or feature-chain questions. Include knownFiles and maxChars when the host supports MCP arguments.
-- Use mdgraph_search for quick keyword/entity/path lookup.
-- Use mdgraph_node for known document paths, section anchors, entities, source paths, or graph ids.
-- Use mdgraph_trace for relationship questions between two known documents, entities, or source references.
-- Prefer returned context when it includes enough content, reasons, provenance, source refs, and risk notes.
-- Fall back to normal file reads when MDGraph is inactive, stale for the task, too sparse, or when exact source text is required.
-
-Do not treat MDGraph as hidden memory, a source AST index, or an authority beyond the indexed Markdown corpus.
-```
+直接复用 [agent-pack/mdgraph-agent-instructions.md](../../agent-pack/mdgraph-agent-instructions.md) 中的共享指令模板并写入宿主规则文件（`CLAUDE.md`、`AGENTS.md`、Cursor Rules 或 `.github/copilot-instructions.md`），保持与上文使用顺序一致的单一来源。
 
 ---
 

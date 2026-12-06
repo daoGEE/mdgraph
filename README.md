@@ -69,7 +69,7 @@ Even though [Agent Integration](./docs/EN/Agent_Integration.md) does not mention
 
 ## Quick Start
 
-Requires Node.js `>= 22.5.0` with FTS5 support in `node:sqlite` (Node `22.23.2+` or `26.5.0+` recommended). An experimental `node:sqlite` warning is informational when the command exits with `0`.
+Requires Node.js `>= 22.23.2` (or `>= 26.5.0`) with FTS5 support in `node:sqlite`. An experimental `node:sqlite` warning is informational when the command exits with `0`.
 
 ### 1. Install and initialize
 

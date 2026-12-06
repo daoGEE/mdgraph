@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,8 +16,6 @@ import {
 } from "../src/wiki/wiki-plan.js";
 import { buildWikiStatus, verifyWiki } from "../src/wiki/wiki-status.js";
 
-const repoRoot = path.resolve(__dirname, "..");
-const cliPath = path.join(repoRoot, "dist", "bin", "mdgraph.js");
 const tempDirs: string[] = [];
 
 afterEach(() => {
@@ -174,7 +171,7 @@ describe("Wiki workflow", () => {
     }
   });
 
-  it("keeps Wiki evidence strict without spreading unrelated disk changes across pages", async () => {
+  it("validates malformed wiki front matter and preserves modified pages beyond 20 added files", async () => {
     const root = createWikiFixture();
     const wikiDir = path.join(root, "wiki");
     await indexProject(root, { full: true });
@@ -182,22 +179,6 @@ describe("Wiki workflow", () => {
     try {
       const plan = buildWikiPlan(root, repository);
       writePlannedWiki(wikiDir, plan, repository);
-      const architectureDocument = path.join(root, "docs", "Architecture.md");
-      const originalStat = fs.statSync(architectureDocument);
-      fs.appendFileSync(architectureDocument, "\nThis edit retains its old timestamp.\n", "utf8");
-      fs.utimesSync(architectureDocument, originalStat.atime, originalStat.mtime);
-
-      const changed = buildWikiStatus(root, repository, wikiDir, plan);
-      expect(changed.plan.state).toBe("stale");
-      expect(changed.plan.indexFreshness).toMatchObject({ state: "stale", issues: expect.arrayContaining([expect.objectContaining({ path: "docs/Architecture.md", reason: "modified" })]) });
-      expect(changed.pages.filter((page) => page.state === "needs_update").map((page) => page.id)).toEqual(["architecture"]);
-      expect(changed.pages.filter((page) => page.id !== "architecture" && page.state === "current")).toHaveLength(plan.pages.length - 1);
-      expect(verifyWiki(root, repository, wikiDir, plan).errors.some((error) => error.code === "wiki.index_stale")).toBe(true);
-
-      fs.writeFileSync(path.join(root, "docs", "New.md"), "# Newly added source document\n", "utf8");
-      const added = buildWikiStatus(root, repository, wikiDir, plan);
-      expect(added.plan.reason).toContain("Indexed Markdown evidence is stale");
-      expect(added.pages.filter((page) => page.state === "needs_update").map((page) => page.id)).toEqual(["architecture"]);
 
       const architecture = plan.pages.find((page) => page.id === "architecture")!;
       const architectureWikiPath = path.join(wikiDir, architecture.path);
@@ -210,24 +191,6 @@ describe("Wiki workflow", () => {
         "wiki.source_docs_invalid",
         "wiki.source_refs_invalid"
       ]));
-
-      const deletionRoot = createWikiFixture();
-      const deletionWikiDir = path.join(deletionRoot, "wiki");
-      await indexProject(deletionRoot, { full: true });
-      const deletionRepository = new GraphRepository(openExistingDatabase(deletionRoot));
-      try {
-        const deletionPlan = buildWikiPlan(deletionRoot, deletionRepository);
-        writePlannedWiki(deletionWikiDir, deletionPlan, deletionRepository);
-        // Rename rather than delete so the test exercises an unindexed missing source
-        // without making an irreversible filesystem change.
-        fs.renameSync(path.join(deletionRoot, "docs", "Workflow.md"), path.join(deletionRoot, "docs", "Workflow.removed"));
-        const deleted = buildWikiStatus(deletionRoot, deletionRepository, deletionWikiDir, deletionPlan);
-        expect(deleted.plan.indexFreshness).toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ path: "docs/Workflow.md", reason: "deleted" })]) });
-        expect(deleted.pages.find((page) => page.id === "core-workflows")).toMatchObject({ state: "needs_update" });
-        expect(deleted.pages.filter((page) => page.id !== "core-workflows" && page.state === "current")).toHaveLength(deletionPlan.pages.length - 1);
-      } finally {
-        deletionRepository.close();
-      }
 
       const overflowRoot = createWikiFixture();
       const overflowWikiDir = path.join(overflowRoot, "wiki");
@@ -251,34 +214,6 @@ describe("Wiki workflow", () => {
       repository.close();
     }
   });
-
-  it("exposes plan, brief, status, and verify through the CLI", async () => {
-    const root = createWikiFixture();
-    const wikiDir = path.join(root, "wiki");
-    await indexProject(root, { full: true });
-    const planResult = runCli(["wiki", "plan", "--out", "wiki-plan.json", "--json", "--path", root]);
-    expect(planResult.status).toBe(0);
-    const planOutput = JSON.parse(planResult.stdout) as { plan: WikiPlan };
-    expect(planOutput.plan.pages.length).toBeGreaterThan(0);
-    const briefResult = runCli(["wiki", "brief", "architecture", "--plan", "wiki-plan.json", "--json", "--path", root]);
-    expect(briefResult.status).toBe(0);
-    expect(JSON.parse(briefResult.stdout)).toMatchObject({ format: "mdgraph-wiki-page-brief", page: { id: "architecture" } });
-    const missingVerify = runCli(["wiki", "verify", "wiki", "--plan", "wiki-plan.json", "--json", "--path", root]);
-    expect(missingVerify.status).toBe(1);
-
-    const repository = new GraphRepository(openExistingDatabase(root));
-    try {
-      writePlannedWiki(wikiDir, planOutput.plan, repository);
-    } finally {
-      repository.close();
-    }
-    const statusResult = runCli(["wiki", "status", "wiki", "--plan", "wiki-plan.json", "--json", "--path", root]);
-    const verifyResult = runCli(["wiki", "verify", "wiki", "--plan", "wiki-plan.json", "--json", "--path", root]);
-    expect(statusResult.status).toBe(0);
-    expect(JSON.parse(statusResult.stdout).summary.current).toBe(planOutput.plan.pages.length);
-    expect(verifyResult.status).toBe(0);
-    expect(JSON.parse(verifyResult.stdout)).toMatchObject({ valid: true, errors: [] });
-  }, 30_000);
 });
 
 function createWikiFixture(): string {
@@ -370,17 +305,4 @@ function write(root: string, relativePath: string, content: string): void {
   const target = path.join(root, relativePath);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, content, "utf8");
-}
-
-function runCli(args: string[]): { status: number; stdout: string; stderr: string } {
-  const result = spawnSync(process.execPath, [cliPath, ...args], {
-    cwd: repoRoot,
-    encoding: "utf8",
-    windowsHide: true
-  });
-  return {
-    status: result.status ?? -1,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? ""
-  };
 }

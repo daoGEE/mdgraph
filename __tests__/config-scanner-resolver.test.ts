@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
+import { CONFIG_LIMITS } from "../src/config/limits.js";
 import { DEFAULT_CONFIG, configPath, databasePath, initConfig, initProjectConfig, loadConfig } from "../src/config/load-config.js";
 import { openExistingDatabase } from "../src/db/connection.js";
 import { GraphRepository } from "../src/db/repositories.js";
@@ -120,27 +121,21 @@ describe("configuration loading", () => {
     expect(config.embedding).toEqual(DEFAULT_CONFIG.embedding);
   });
 
-  it("rejects resource-amplifying numeric config values above product limits", () => {
+  it("rejects invalid and out-of-range numeric config values", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-config-limits-"));
     tempDirs.push(root);
     const target = initConfig(root);
 
     fs.writeFileSync(target, JSON.stringify({
-      index: { maxFileBytes: 10 * 1024 * 1024 + 1 },
-      search: { defaultLimit: 8 },
-      embedding: { dimensions: 128 }
+      index: { maxFileBytes: CONFIG_LIMITS.indexMaxFileBytes + 1 }
     }), "utf8");
+    expect(() => loadConfig(root)).toThrow(new RegExp(`index\\.maxFileBytes.*at most ${CONFIG_LIMITS.indexMaxFileBytes}`));
 
-    expect(() => loadConfig(root)).toThrow(/index\.maxFileBytes.*at most 10485760/);
+    fs.writeFileSync(target, JSON.stringify({ embedding: { dimensions: 0 } }), "utf8");
+    expect(() => loadConfig(root)).toThrow(/embedding\.dimensions.*positive integer/);
 
-    fs.writeFileSync(target, JSON.stringify({ embedding: { dimensions: 4097 } }), "utf8");
-    expect(() => loadConfig(root)).toThrow(/embedding\.dimensions.*at most 4096/);
-
-    fs.writeFileSync(target, JSON.stringify({ embedding: { timeoutMs: 120001 } }), "utf8");
-    expect(() => loadConfig(root)).toThrow(/embedding\.timeoutMs.*at most 120000/);
-
-    fs.writeFileSync(target, JSON.stringify({ embedding: { batchSize: 257 } }), "utf8");
-    expect(() => loadConfig(root)).toThrow(/embedding\.batchSize.*at most 256/);
+    fs.writeFileSync(target, JSON.stringify({ embedding: { timeoutMs: CONFIG_LIMITS.embeddingTimeoutMs + 1 } }), "utf8");
+    expect(() => loadConfig(root)).toThrow(new RegExp(`embedding\\.timeoutMs.*at most ${CONFIG_LIMITS.embeddingTimeoutMs}`));
   });
 
   it("protects local graph artifacts while allowing config to be tracked", () => {

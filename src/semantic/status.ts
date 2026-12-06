@@ -18,6 +18,7 @@ export interface SemanticStatusReport {
   provider: string;
   model: string;
   dimensions: number;
+  endpointLocality?: "loopback" | "remote";
   providerSupported: boolean;
   capability: EmbeddingCapability | "unknown";
   runtimeStatus: EmbeddingRuntimeStatus;
@@ -70,12 +71,20 @@ export function semanticStatusReport(
     guidance.push("Vector storage uses compact Float32 BLOB rows.");
   }
 
+  const endpointLocality = config.embedding.provider === LOCAL_EMBEDDING_PROVIDER
+    ? undefined
+    : classifyEndpointLocality(config.embedding.endpoint);
+  if (endpointLocality === "remote" && config.embedding.endpoint) {
+    guidance.push(`Embedding endpoint '${config.embedding.endpoint}' points to a non-loopback host; semantic indexing and queries send document chunk text to this endpoint.`);
+  }
+
   return {
     state: semanticState({ config, indexed, providerSupported, matchingProvider: Boolean(matchingProvider), chunks, vectors }),
     enabled: config.embedding.enabled,
     provider: config.embedding.provider,
     model: config.embedding.model,
     dimensions: config.embedding.dimensions,
+    ...(endpointLocality ? { endpointLocality } : {}),
     providerSupported,
     capability: embeddingCapability(config.embedding.provider),
     runtimeStatus: initialRuntimeStatus(config, providerSupported),
@@ -123,6 +132,19 @@ export async function semanticStatusReportAsync(
       runtimeReason: reason,
       guidance: [...report.guidance, "Correct the embedding provider configuration before retrying semantic operations."]
     };
+  }
+}
+
+function classifyEndpointLocality(endpoint: string | undefined): "loopback" | "remote" | undefined {
+  if (!endpoint) {
+    return undefined;
+  }
+  try {
+    const hostname = new URL(endpoint).hostname.toLowerCase();
+    const isLoopback = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+    return isLoopback ? "loopback" : "remote";
+  } catch {
+    return undefined;
   }
 }
 

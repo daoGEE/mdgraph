@@ -221,21 +221,19 @@ describe("parseMarkdownDocument", () => {
     expect(after).toEqual(before);
   });
 
-  it("rejects Markdown ASTs beyond parser budgets without crashing indexing", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-parser-budget-"));
+  it("parses large valid Markdown files with over 10,000 AST nodes within maxFileBytes", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "mdgraph-parser-large-"));
     tempDirs.push(root);
     const docsDir = path.join(root, "docs");
     fs.mkdirSync(docsDir, { recursive: true });
-    const badFile = path.join(docsDir, "too-many-nodes.md");
-    const goodFile = path.join(docsDir, "ok.md");
-    fs.writeFileSync(badFile, Array.from({ length: 10_001 }, () => "#").join("\n"), "utf8");
-    fs.writeFileSync(goodFile, "# OK\n", "utf8");
+    const largeFile = path.join(docsDir, "large-reference.md");
+    fs.writeFileSync(largeFile, ["# Large Reference", ...Array.from({ length: 4_000 }, (_, i) => `- item \`code_${i}\``)].join("\n"), "utf8");
 
-    expect(() => parseMarkdownDocument(root, badFile)).toThrow(/Markdown AST exceeds .* budget/);
+    const parsed = parseMarkdownDocument(root, largeFile);
+    expect(parsed.inlineCode.length).toBe(4_000);
 
     const result = await indexProject(root);
-    expect(result.skipped).toBe(1);
-    expect(result.skippedFiles[0]).toMatchObject({ path: "docs/too-many-nodes.md" });
+    expect(result.skipped).toBe(0);
     expect(result.counts.documents).toBe(1);
   });
 });

@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,14 +11,12 @@ import { buildDocsSiteIndex } from "../src/export/markdown-index.js";
 import { indexProject } from "../src/indexer.js";
 import { tools } from "../src/mcp/tools.js";
 import { buildContext } from "../src/query/context-builder.js";
+import { buildKnowledgeCard } from "../src/query/knowledge-card.js";
 import { explainSearchGraph } from "../src/query/search.js";
 import { traceNodes } from "../src/query/trace.js";
 import { semanticStatusReport } from "../src/semantic/status.js";
 import { DERIVED_EDGE_KINDS, EDGE_WEIGHTS, RESERVED_EDGE_KINDS } from "../src/types.js";
 import { createFixtureDocs } from "./fixtures.js";
-
-const repoRoot = path.resolve(__dirname, "..");
-const cliPath = path.join(repoRoot, "dist", "bin", "mdgraph.js");
 
 let tempDirs: string[] = [];
 
@@ -29,31 +26,6 @@ afterEach(() => {
   }
   tempDirs = [];
 });
-
-function runCli(args: string[], options: { cwd?: string; expectExit?: number } = {}): { stdout: string; stderr: string; status: number } {
-  if (!fs.existsSync(cliPath)) {
-    throw new Error(`CLI not built. Run \`npm run build\` first. Expected: ${cliPath}`);
-  }
-  const result = spawnSync(process.execPath, [cliPath, ...args], {
-    cwd: options.cwd ?? repoRoot,
-    encoding: "utf8",
-    windowsHide: true
-  });
-  if (options.expectExit !== undefined && result.status !== options.expectExit) {
-    throw new Error([
-      `Command failed: node ${cliPath} ${args.join(" ")}`,
-      `cwd: ${options.cwd ?? repoRoot}`,
-      `exit: ${result.status} (expected ${options.expectExit})`,
-      `stdout:\n${result.stdout}`,
-      `stderr:\n${result.stderr}`
-    ].join("\n"));
-  }
-  return {
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? "",
-    status: result.status ?? -1
-  };
-}
 
 describe("public contracts", () => {
   it("keeps MCP tool definitions stable and closed", () => {
@@ -79,7 +51,7 @@ describe("public contracts", () => {
   });
 
   it("keeps edge kinds, derived/reserved lifecycle, and doctor warning codes explicit", () => {
-    expect(Object.keys(EDGE_WEIGHTS)).toEqual([
+    expect(new Set(Object.keys(EDGE_WEIGHTS))).toEqual(new Set([
       "CONTAINS",
       "DEFINES",
       "REFERENCES",
@@ -92,13 +64,13 @@ describe("public contracts", () => {
       "SAME_AS",
       "RELATED_TO",
       "CONTRADICTS"
-    ]);
+    ]));
     expect(DERIVED_EDGE_KINDS).toEqual(["RELATED_TO"]);
     expect(RESERVED_EDGE_KINDS).toEqual(["SAME_AS", "CONTRADICTS"]);
     expect([...DERIVED_EDGE_KINDS].every((kind) => Object.hasOwn(EDGE_WEIGHTS, kind))).toBe(true);
     expect([...RESERVED_EDGE_KINDS].every((kind) => Object.hasOwn(EDGE_WEIGHTS, kind))).toBe(true);
 
-    expect(DOCTOR_WARNING_CODES).toEqual([
+    expect(new Set(DOCTOR_WARNING_CODES)).toEqual(new Set([
       "index.stale",
       "link.dead",
       "link.ambiguous",
@@ -125,7 +97,7 @@ describe("public contracts", () => {
       "front_matter.invalid_field",
       "tag.invalid_format",
       "link.non_posix_path"
-    ]);
+    ]));
   });
 
   it("keeps config defaults and schema compatibility guidance stable", async () => {
@@ -223,15 +195,13 @@ describe("public contracts", () => {
 
       const node = repository.resolveNodeDetailed("AuthService");
       expect(node).toMatchObject({ status: "found", node: expect.objectContaining({ id: expect.any(String), label: "AuthService", kind: "entity", data: expect.any(Object) }) });
-
-      const cliNode = JSON.parse(runCli(["node", "AuthService", "--json", "--path", root], { expectExit: 0 }).stdout) as Record<string, unknown>;
-      expect(cliNode).toMatchObject({
-        id: expect.any(String),
-        label: "AuthService",
-        kind: "entity",
-        data: expect.any(Object),
-        card: expect.objectContaining({ kind: "entity", summary: expect.stringContaining("AuthService"), evidence: expect.any(Array) })
-      });
+      if (node.status === "found") {
+        expect(buildKnowledgeCard(repository, node.node)).toMatchObject({
+          kind: "entity",
+          summary: expect.stringContaining("AuthService"),
+          evidence: expect.any(Array)
+        });
+      }
 
       const trace = traceNodes(repository, "AuthService", "RedisTimeoutError", 6);
       expect(trace).toEqual(expect.objectContaining({ from: "AuthService", to: "RedisTimeoutError", found: true, steps: expect.any(Array) }));
@@ -277,179 +247,13 @@ describe("public contracts", () => {
 
     expect(warning).toEqual(expect.objectContaining({
       code: "content.risk",
-      severity: "warn",
+      severity: "info",
       message: expect.any(String),
       evidence: expect.objectContaining({ reason: expect.any(String), documentPath: "docs/risk.md", line: expect.any(Number) }),
       affectedNodes: expect.arrayContaining([expect.objectContaining({ kind: "document", path: "docs/risk.md", line: expect.any(Number) })]),
       remediation: expect.any(String)
     }));
     expect(DOCTOR_WARNING_CODES).toContain(warning?.code);
-  });
-});
-
-describe("contract freeze", () => {
-  it("registers the frozen CLI command names via the built binary", () => {
-    const result = runCli(["help"], { expectExit: 0 });
-    const registered = new Set<string>();
-    let inCommands = false;
-    for (const line of result.stdout.split(/\r?\n/)) {
-      if (line.trim() === "Commands:") {
-        inCommands = true;
-        continue;
-      }
-      if (inCommands) {
-        if (line.trim() === "" || /^[A-Z][a-z]+:/.test(line)) {
-          continue;
-        }
-        const match = line.match(/^\s{2}([a-z][a-z0-9-]*)(?:\s|\[)/);
-        if (match) registered.add(match[1]);
-      }
-    }
-    const required = [
-      "usage",
-      "init",
-      "index",
-      "status",
-      "search",
-      "context",
-      "node",
-      "trace",
-      "eval",
-      "bundle",
-      "export",
-      "import",
-      "diff",
-      "report",
-      "serve",
-      "watch",
-      "doctor"
-    ];
-    for (const command of required) {
-      expect(registered.has(command)).toBe(true);
-    }
-  });
-
-  it("exposes usage --json as machine-readable workflow guidance", () => {
-    const root = makeTempRoot("mdgraph-1.0-usage-");
-    initConfig(root, ["docs/**/*.md"]);
-
-    const result = runCli(["usage", "--json", "--path", root], { expectExit: 0 });
-    const guide = JSON.parse(result.stdout) as {
-      projectRoot: string;
-      commonOptions: Array<{ flag: string; description: string }>;
-      workflows: Array<{ name: string; purpose: string; commands: string[]; notes?: string[] }>;
-    };
-
-    expect(guide.projectRoot).toBe(root);
-    expect(guide.commonOptions.map((option) => option.flag)).toEqual(["--path <project>", "--json"]);
-    expect(guide.workflows.map((workflow) => workflow.name)).toEqual([
-      "Initialize",
-      "Refresh Index",
-      "Check Health",
-      "Task Start",
-      "Wiki Maintenance",
-      "CI And Artifacts",
-      "Help",
-      "Agent MCP"
-    ]);
-    const agentMcp = guide.workflows.find((workflow) => workflow.name === "Agent MCP");
-    expect(agentMcp?.commands.some((command) => command.includes("mdgraph serve --mcp --no-watch --path"))).toBe(true);
-  });
-
-  it("adds freshness diagnostics via status --freshness without changing status --json", { timeout: 60_000 }, async () => {
-    const root = makeTempRoot("mdgraph-1.0-status-freshness-");
-    createFixtureDocs(root);
-
-    const init = runCli(["init", "--docs", "docs/**/*.md", "--path", root], { expectExit: 0 });
-    expect(init.status).toBe(0);
-
-    const plain = JSON.parse(runCli(["status", "--json", "--path", root], { expectExit: 0 }).stdout);
-    expect(plain).toEqual(expect.objectContaining({ documents: expect.any(Number) }));
-    expect(plain).not.toHaveProperty("freshness");
-
-    const withFreshness = JSON.parse(runCli(["status", "--freshness", "--json", "--path", root], { expectExit: 0 }).stdout);
-    expect(withFreshness).toEqual(expect.objectContaining({ counts: expect.objectContaining({ documents: expect.any(Number) }) }));
-    expect(withFreshness.freshness).toMatchObject({ state: "fresh", recommendation: expect.any(String) });
-    expect(typeof withFreshness.freshness.lastIndexedAt).toBe("string");
-
-    const changed = path.join(root, "docs", "auth-v2-design.md");
-    fs.appendFileSync(changed, "\nUpdated after indexing.\n", "utf8");
-    const future = new Date(Date.now() + 5000);
-    fs.utimesSync(changed, future, future);
-    const stale = JSON.parse(runCli(["status", "--freshness", "--json", "--path", root], { expectExit: 0 }).stdout);
-    expect(stale.freshness).toMatchObject({ state: "stale" });
-    expect(stale.freshness.issues?.some((issue: { path: string; reason: string }) => issue.path === "docs/auth-v2-design.md" && issue.reason === "modified")).toBe(true);
-  });
-
-  it("combines status --storage and --freshness additively", { timeout: 60_000 }, async () => {
-    const root = makeTempRoot("mdgraph-1.0-status-storage-freshness-");
-    createFixtureDocs(root);
-    runCli(["init", "--docs", "docs/**/*.md", "--path", root], { expectExit: 0 });
-    const combined = JSON.parse(runCli(["status", "--storage", "--freshness", "--json", "--path", root], { expectExit: 0 }).stdout);
-    expect(combined).toEqual(expect.objectContaining({
-      counts: expect.any(Object),
-      storage: expect.objectContaining({ database: expect.any(Object), objects: expect.any(Object) }),
-      freshness: expect.objectContaining({ state: expect.any(String) })
-    }));
-  });
-
-  it("uses stable-additive source-bridge wrapper fields without revealing private paths", { timeout: 60_000 }, async () => {
-    const root = makeTempRoot("mdgraph-1.0-source-bridge-");
-    createFixtureDocs(root);
-    runCli(["init", "--docs", "docs/**/*.md", "--path", root], { expectExit: 0 });
-    runCli(["index", "--path", root], { expectExit: 0 });
-
-    const unsupported = JSON.parse(runCli(["export", "source-bridge", "--json", "--path", root], { expectExit: 0 }).stdout);
-    expect(unsupported).toEqual(expect.objectContaining({
-      format: "mdgraph-source-bridge",
-      formatVersion: 1,
-      provider: expect.any(String),
-      status: "unsupported",
-      reason: expect.any(String),
-      sourceRefs: expect.any(Number),
-      matched: expect.any(Array),
-      unmatched: expect.any(Array)
-    }));
-    expect(Array.isArray(unsupported.matched)).toBe(true);
-    expect(Array.isArray(unsupported.unmatched)).toBe(true);
-
-    const sourceBridgeArtifact = path.join(root, "source-bridge.json");
-    fs.writeFileSync(sourceBridgeArtifact, JSON.stringify({
-      files: [{ path: "src/auth/AuthService.ts", symbols: [{ name: "AuthService", kind: "class" }] }]
-    }), "utf8");
-    const ready = JSON.parse(runCli(["export", "source-bridge", "--json", "--artifact", sourceBridgeArtifact, "--path", root], { expectExit: 0 }).stdout);
-    expect(ready).toEqual(expect.objectContaining({
-      format: "mdgraph-source-bridge",
-      formatVersion: 1,
-      provider: "json",
-      status: "ready",
-      matched: expect.any(Array)
-    }));
-    expect(ready.matched.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("rejects unsupported source-bridge providers with non-zero exit", { timeout: 60_000 }, async () => {
-    const root = makeTempRoot("mdgraph-1.0-source-bridge-provider-");
-    createFixtureDocs(root);
-    runCli(["init", "--docs", "docs/**/*.md", "--path", root], { expectExit: 0 });
-
-    const invalid = runCli(["export", "source-bridge", "--provider", "unsupported", "--json", "--path", root], { expectExit: 1 });
-    expect(invalid.stderr).toContain("Unsupported source bridge provider: unsupported");
-  });
-
-  it("targets an explicit project root via --path without changing cwd", { timeout: 60_000 }, async () => {
-    const root = makeTempRoot("mdgraph-1.0-path-flag-");
-    createFixtureDocs(root);
-    runCli(["init", "--docs", "docs/**/*.md", "--path", root], { expectExit: 0 });
-    runCli(["index", "--path", root], { expectExit: 0 });
-
-    const outside = makeTempRoot("mdgraph-1.0-path-outside-");
-    const search = JSON.parse(runCli(["search", "AuthService", "--path", root, "--json"], { expectExit: 0, cwd: outside }).stdout);
-    expect(Array.isArray(search)).toBe(true);
-    expect(search.some((item: { document?: { path?: string } }) => item.document?.path === "docs/auth-v2-design.md")).toBe(true);
-
-    const usage = JSON.parse(runCli(["usage", "--path", root, "--json"], { expectExit: 0, cwd: outside }).stdout);
-    expect(usage.projectRoot).toBe(root);
   });
 });
 

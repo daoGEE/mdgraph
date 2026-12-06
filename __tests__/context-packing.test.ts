@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -46,30 +45,10 @@ describe("context packing surfaces", () => {
     } finally {
       repository.close();
     }
-
-    const cli = spawnSync(process.execPath, [
-      "dist/bin/mdgraph.js",
-      "context",
-      "AuthService RedisTimeoutError",
-      "--packing",
-      "mmr",
-      "--mmr-lambda",
-      "0.5",
-      "--debug",
-      "--json",
-      "--path",
-      root
-    ], { cwd: path.resolve("."), encoding: "utf8" });
-    expect(cli.status, cli.stderr).toBe(0);
-    expect(JSON.parse(cli.stdout)).toMatchObject({
-      packing: { strategy: "mmr", mmrLambda: 0.5 },
-      debug: { packingStrategy: "mmr", mmrLambda: 0.5 }
-    });
   });
 
-  it("keeps five MCP tools while adding an optional context packing selector", async () => {
+  it("supports optional context packing selector through MCP", async () => {
     const definition = tools.find((tool) => tool.name === "mdgraph_context");
-    expect(tools).toHaveLength(5);
     expect(definition?.inputSchema.properties.packingStrategy).toMatchObject({
       type: "string",
       enum: ["mmr-style-document-round-robin", "mmr"]
